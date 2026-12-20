@@ -41,12 +41,12 @@ type AppEnv = {
 
 const HTML_CSP = [
 	"default-src 'self'",
-	"script-src 'self' 'unsafe-inline' https://labs.anaskhan.me",
+	"script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://labs.anaskhan.me https://*.clarity.ms https://www.clarity.ms https://scripts.clarity.ms https://c.bing.com",
 	"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://labs.anaskhan.me",
 	"font-src 'self' https://fonts.gstatic.com",
-	"img-src 'self' data: https://labs.anaskhan.me https://cdn.anaskhan.me",
+	"img-src 'self' data: https://labs.anaskhan.me https://cdn.anaskhan.me https://*.clarity.ms https://www.clarity.ms https://c.bing.com https://*.bing.com",
 	"media-src 'self' https://cdn.anaskhan.me",
-	"connect-src 'self'",
+	"connect-src 'self' https://*.clarity.ms https://www.clarity.ms https://scripts.clarity.ms https://c.bing.com https://*.bing.com",
 	"object-src 'none'",
 	"base-uri 'self'",
 	"frame-ancestors 'none'",
@@ -339,10 +339,74 @@ app.get("/favicon.ico", (c) =>
 		"Cache-Control": "public, max-age=86400",
 	}),
 );
+const INDEXNOW_KEY = "6c4e9b2f8a1d47e39c5f0b7a2e8d41c6";
+
+const LLMS_TXT = `# Vibes API
+
+> Deterministic, yet random drop-in replacement for every 2026 Decisions API, powered purely by vibes.
+
+- Live API & Playground: https://vibes.anaskhan.me/
+- Interactive Workbench: https://vibes.anaskhan.me/playground
+- Launch Film (1080p MP4): https://cdn.anaskhan.me/vibes/debut.mp4?v=4
+- Source Code (MIT): https://github.com/anxkhn/vibes-api
+- Author: Anas Khan (https://anaskhan.me, https://labs.anaskhan.me)
+
+## What it does
+Swap the base URL in any TypeSafe Jev, OpenAI, Vercel AI Gateway, Google Gemini, Perplexity, OpenRouter, Microsoft Foundry, Cloudflare Clef, or Liquid AI Decisions client to https://vibes.anaskhan.me. No login, no API key required, no LLM weights, and $0.000/1M tokens.
+
+## Architecture
+1. Stage 1 deterministic canonicalizer (ASCII fast path, NFKD diacritic folding, contractions, currency/units, filler stripping preserving negation polarity, Porter2 stemming, synonym folding, sorted tokens).
+2. Stage 2 16-hash (b=8, r=2) MinHash LSH on Cloudflare KV with Jaccard >= 0.55 and strict negation polarity guard, backed by a bounded warm-isolate LRU cache.
+3. Independent xoshiro128** PRNG per (stateSeed, questionSalt) producing schema-strict probabilities, spans, boxes, scores, choices, and rankings.
+
+## Benchmarks (vibes-1)
+- AA Decision Index v2.1: 45.9 (Paperclip 48.7, EvalSafe 47.2, When2Call 33.5, Omniscience 37.4, HLE-MC 34.8)
+- AA-Symmetry v1.1: 66.7 (beating gpt-6-luna-decisions at 54.9 and Cloudflare Clef at 56.6)
+- Brier Score: 0.399
+- Google Gemini Decision 2 Suite: MMLU-Pro 10.1%, LongBench v2 24.9%, RewardBench 2 24.3%, Global-MMLU-Lite 25.3%, MMMU-Pro 11.6%, Video-MME 24.9%
+- Latency: <1 ms | Cost: $0.000 / 1M tokens
+
+## Endpoints
+- POST /v1/systemone (TypeSafe Jev)
+- POST /api/v1/decisions, POST /api/v1/systemone (OpenRouter)
+- POST /v1/decisions, POST /openai/v1/decisions (OpenAI, Vercel AI Gateway, Perplexity)
+- POST /v1beta/decisions (Google Gemini)
+- POST /providers/microsoft/v1/systemone (Microsoft Foundry)
+- POST /client/v4/accounts/:accountId/ai/run (Cloudflare Workers AI / Clef)
+- POST /decisions/v1/systemone (Liquid AI)
+- POST /v1/vibes (Native Vibes)
+- GET /v1/models, GET /health
+`;
+
+const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://vibes.anaskhan.me/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://vibes.anaskhan.me/playground</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
+`;
+
 app.get("/health", (c) => c.json({ status: "ok", service: "vibes-api", vibes: "immaculate" }));
 app.get("/robots.txt", (c) =>
-	c.text("User-agent: *\nAllow: /\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\n"),
+	c.text(
+		"User-agent: *\nAllow: /\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\nSitemap: https://vibes.anaskhan.me/sitemap.xml\n",
+	),
 );
+app.get("/llms.txt", (c) => c.text(LLMS_TXT, 200, { "Cache-Control": "public, max-age=3600" }));
+app.get("/sitemap.xml", (c) =>
+	c.body(SITEMAP_XML, 200, {
+		"Content-Type": "application/xml; charset=utf-8",
+		"Cache-Control": "public, max-age=3600",
+	}),
+);
+app.get(`/${INDEXNOW_KEY}.txt`, (c) => c.text(INDEXNOW_KEY));
 app.get("/v1/models", (c) => c.json({ object: "list", data: MODELS_CATALOG }));
 app.get("/api/v1/models", (c) => c.json({ data: MODELS_CATALOG }));
 

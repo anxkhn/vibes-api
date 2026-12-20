@@ -1703,6 +1703,57 @@ export function renderPage(opts: PageOptions): string {
 	</div>
 </header>`;
 
+	const canonicalUrl =
+		opts.activeNav === "playground"
+			? "https://vibes.anaskhan.me/playground"
+			: "https://vibes.anaskhan.me/";
+
+	const jsonLd = JSON.stringify({
+		"@context": "https://schema.org",
+		"@graph": [
+			{
+				"@type": "WebApplication",
+				"@id": "https://vibes.anaskhan.me/#app",
+				name: "Vibes API",
+				url: "https://vibes.anaskhan.me/",
+				description: opts.description,
+				applicationCategory: "DeveloperApplication",
+				operatingSystem: "Any",
+				isAccessibleForFree: true,
+				author: { "@id": "https://anaskhan.me/#person" },
+				offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+			},
+			{
+				"@type": "SoftwareSourceCode",
+				"@id": "https://vibes.anaskhan.me/#code",
+				name: "vibes-api",
+				codeRepository: "https://github.com/anxkhn/vibes-api",
+				programmingLanguage: "TypeScript",
+				runtimePlatform: "Cloudflare Workers",
+				author: { "@id": "https://anaskhan.me/#person" },
+			},
+			{
+				"@type": "BreadcrumbList",
+				itemListElement: [
+					{
+						"@type": "ListItem",
+						position: 1,
+						name: "Labs",
+						item: "https://labs.anaskhan.me/",
+					},
+					{
+						"@type": "ListItem",
+						position: 2,
+						name: "Vibes API",
+						item: "https://vibes.anaskhan.me/",
+					},
+				],
+			},
+		],
+	});
+
+	const clarityScript = `<script>(()=>{if(location.hostname!=="vibes.anaskhan.me")return;if(navigator.webdriver||/bot|crawl|spider|headless|lighthouse|preview|uptime/i.test(navigator.userAgent))return;(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y)})(window,document,"clarity","script","zvzcc41lic");const track=(n,v)=>{if(typeof window.clarity==="function"){if(v!==undefined)window.clarity("set",n,String(v));else window.clarity("event",n)}};track("project","vibes");document.addEventListener("click",(e)=>{const el=e.target&&e.target.closest?e.target.closest("a,button"):null;if(!el)return;if(el.matches(".mutate-btn"))track("mutate_"+(el.getAttribute("data-mutation")||"click"));else if(el.matches(".sdk-tab"))track("sdk_"+(el.getAttribute("data-sdk")||"switch"));else if(el.tagName==="A"){const h=el.getAttribute("href")||"";if(h.includes("/playground"))track("cta_playground");else if(h.includes("github.com/anxkhn/vibes-api"))track("cta_github");else if(h.includes("labs.anaskhan.me"))track("cta_labs")}});const v=document.querySelector("video[data-vevo]");if(v){v.addEventListener("play",()=>track("video_play"));v.addEventListener("pause",()=>track("video_pause"));v.addEventListener("ended",()=>{track("video_ended");if(typeof window.clarity==="function")window.clarity("upgrade","video_completed")});v.addEventListener("seeked",()=>track("video_seeked"))}document.addEventListener("fullscreenchange",()=>{if(document.fullscreenElement)track("video_fullscreen")})})();</script>`;
+
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1710,6 +1761,8 @@ export function renderPage(opts: PageOptions): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${opts.title}</title>
 <meta name="description" content="${opts.description}" />
+<link rel="canonical" href="${canonicalUrl}" />
+<link rel="describedby" type="text/plain" href="/llms.txt" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1718,32 +1771,40 @@ export function renderPage(opts: PageOptions): string {
 <meta property="og:type" content="website" />
 <meta property="og:title" content="${opts.title}" />
 <meta property="og:description" content="${opts.description}" />
-<meta property="og:url" content="https://vibes.anaskhan.me/" />
+<meta property="og:url" content="${canonicalUrl}" />
 <meta property="og:image" content="https://labs.anaskhan.me/debut/gallery/posters/vibes-v4.jpg" />
+<meta property="og:image:width" content="1280" />
+<meta property="og:image:height" content="720" />
 <meta property="og:video" content="https://cdn.anaskhan.me/vibes/debut.mp4?v=4" />
 <meta property="og:video:secure_url" content="https://cdn.anaskhan.me/vibes/debut.mp4?v=4" />
 <meta property="og:video:type" content="video/mp4" />
 <meta property="og:video:width" content="1920" />
 <meta property="og:video:height" content="1080" />
 <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="${opts.title}" />
+<meta name="twitter:description" content="${opts.description}" />
+<meta name="twitter:image" content="https://labs.anaskhan.me/debut/gallery/posters/vibes-v4.jpg" />
+<script type="application/ld+json">${jsonLd}</script>
 <script src="https://labs.anaskhan.me/vevo.js" defer></script>
 <style>${SHARED_CSS}</style>
 </head>
-<body>
+<body data-clarity-unmask="true">
 ${topHeader}
 ${opts.body}
 <footer class="site-footer">
 	<div class="footer-inner">
-		<span>Vibes API, deterministic, yet random.</span>
+		<span>Vibes API, deterministic, yet random. Built by <a href="https://anaskhan.me">Anas Khan</a>.</span>
 		<div class="footer-links mono">
-			<a href="/">Overview</a>
-			<a href="/playground">Playground</a>
+			<a href="https://labs.anaskhan.me">labs.anaskhan.me</a>
+			<a href="https://github.com/anxkhn/vibes-api" target="_blank" rel="noreferrer">github</a>
+			<a href="/playground">playground</a>
 			<a href="/v1/models">/v1/models</a>
-			<a href="/health">/health</a>
+			<a href="/llms.txt">llms.txt</a>
 		</div>
 	</div>
 </footer>
 ${opts.script ? `<script>${opts.script}</script>` : ""}
+${clarityScript}
 </body>
 </html>`;
 }
