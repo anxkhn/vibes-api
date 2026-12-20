@@ -1,133 +1,135 @@
 import { renderPage } from "./styles.ts";
 
 const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-	<rect x="5" y="5" width="9" height="9" rx="1" stroke="currentColor" stroke-width="1.4"/>
-	<path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" stroke="currentColor" stroke-width="1.4"/>
+	<rect x="5" y="5" width="9" height="9" stroke="currentColor" stroke-width="1.4"/>
+	<path d="M11 5V3H3v8h2" stroke="currentColor" stroke-width="1.4"/>
 </svg>`;
 
 const PLAYGROUND_BODY = `
-<div class="workbench-header">
-	<h1 class="workbench-title">Vibes Workbench</h1>
-	<div class="mode-switch" role="group" aria-label="Mode">
-		<button type="button" class="mode-btn" id="mode-diff" aria-pressed="true">Stability Diff (A vs B)</button>
-		<button type="button" class="mode-btn" id="mode-single" aria-pressed="false">Single Request</button>
+<main class="workbench-main">
+	<div class="workbench-header">
+		<h1 class="workbench-title">Vibes Workbench</h1>
+		<div class="mode-switch" role="group" aria-label="Mode">
+			<button type="button" class="mode-btn" id="mode-diff" aria-pressed="true">Stability Diff (A vs B)</button>
+			<button type="button" class="mode-btn" id="mode-single" aria-pressed="false">Single Request</button>
+		</div>
 	</div>
-</div>
 
-<div class="presets-bar" aria-label="Presets">
-	<span class="presets-label">Presets</span>
-	<button type="button" class="preset-btn active" data-preset="synonym">Synonym Swap</button>
-	<button type="button" class="preset-btn" data-preset="lsh">1-Word Edit</button>
-	<button type="button" class="preset-btn" data-preset="typo">Typos</button>
-	<button type="button" class="preset-btn" data-preset="negation">Negation</button>
-	<button type="button" class="preset-btn" data-preset="locate">Locate Spans</button>
-	<button type="button" class="preset-btn" data-preset="liquid">Bounding Box</button>
-</div>
+	<div class="presets-bar" aria-label="Presets">
+		<span class="presets-label">Presets</span>
+		<button type="button" class="preset-btn active" data-preset="synonym">Synonym Swap</button>
+		<button type="button" class="preset-btn" data-preset="lsh">1-Word Edit</button>
+		<button type="button" class="preset-btn" data-preset="typo">Typos</button>
+		<button type="button" class="preset-btn" data-preset="negation">Negation</button>
+		<button type="button" class="preset-btn" data-preset="locate">Locate Spans</button>
+		<button type="button" class="preset-btn" data-preset="liquid">Bounding Box</button>
+	</div>
 
-<div class="workbench-body">
-	<section class="builder-panel" aria-label="Request builder">
-		<div class="config-grid">
-			<div class="field">
-				<label class="field-label" for="dialect-select">
-					<span>Dialect</span>
-					<span class="field-hint" id="endpoint-hint">/v1/decisions</span>
+	<div class="workbench-body">
+		<section class="builder-panel" aria-label="Request builder">
+			<div class="config-grid">
+				<div class="field">
+					<label class="field-label" for="dialect-select">
+						<span>Dialect</span>
+						<span class="field-hint" id="endpoint-hint">/v1/decisions</span>
+					</label>
+					<select class="select" id="dialect-select">
+						<option value="openai">OpenAI (gpt-6-luna)</option>
+						<option value="gemini">Google Gemini (gemini-decision-2)</option>
+						<option value="typesafe">TypeSafe Jev (jev-1.16)</option>
+						<option value="perplexity">Perplexity (pplx-decider-v1.3)</option>
+						<option value="openrouter">OpenRouter (typesafe/jev-1.14)</option>
+						<option value="microsoft">Microsoft Foundry (microsoft-decision-1.1)</option>
+						<option value="cloudflare">Cloudflare Clef (@cf/cloudflare/clef-2)</option>
+						<option value="liquid">Liquid AI (d1.3-ultra)</option>
+						<option value="vercel">Vercel AI Gateway (openai/gpt-6-luna-decisions)</option>
+						<option value="vibes">Native Vibes (vibes-1)</option>
+					</select>
+				</div>
+
+				<div class="field">
+					<label class="field-label" for="qtype-select">
+						<span>Type</span>
+					</label>
+					<select class="select" id="qtype-select">
+						<option value="noul">noul / predicate</option>
+						<option value="choice">choice</option>
+						<option value="multi_choice">multi_choice</option>
+						<option value="score">score</option>
+						<option value="locate">locate</option>
+						<option value="box">box</option>
+					</select>
+				</div>
+
+				<div class="field field-span-2">
+					<label class="field-label" for="instructions-input">
+						<span>Question</span>
+					</label>
+					<input type="text" class="input" id="instructions-input" value="Is the user asking for a refund?" />
+				</div>
+			</div>
+
+			<div class="field" id="options-field" style="display:none;">
+				<label class="field-label" for="options-input">
+					<span id="options-label">Options</span>
+					<span class="field-hint">comma-separated</span>
 				</label>
-				<select class="select" id="dialect-select">
-					<option value="openai">OpenAI (gpt-6-luna)</option>
-					<option value="gemini">Google Gemini (gemini-decision-2)</option>
-					<option value="typesafe">TypeSafe Jev (jev-1.16)</option>
-					<option value="perplexity">Perplexity (pplx-decider-v1.3)</option>
-					<option value="openrouter">OpenRouter (typesafe/jev-1.14)</option>
-					<option value="microsoft">Microsoft Foundry (microsoft-decision-1.1)</option>
-					<option value="cloudflare">Cloudflare Clef (@cf/cloudflare/clef-2)</option>
-					<option value="liquid">Liquid AI (d1.3-ultra)</option>
-					<option value="vercel">Vercel AI Gateway (openai/gpt-6-luna-decisions)</option>
-					<option value="vibes">Native Vibes (vibes-1)</option>
-				</select>
+				<input type="text" class="input" id="options-input" value="billing, technical, account" />
 			</div>
 
-			<div class="field">
-				<label class="field-label" for="qtype-select">
-					<span>Type</span>
-				</label>
-				<select class="select" id="qtype-select">
-					<option value="noul">noul / predicate</option>
-					<option value="choice">choice</option>
-					<option value="multi_choice">multi_choice</option>
-					<option value="score">score</option>
-					<option value="locate">locate</option>
-					<option value="box">box</option>
-				</select>
+			<div class="prompts-grid" id="prompts-grid">
+				<div class="field">
+					<label class="field-label" for="prompt-a">
+						<span id="prompt-a-label">Prompt A</span>
+					</label>
+					<textarea class="textarea" id="prompt-a">Please refund my duplicate invoice charge immediately!</textarea>
+				</div>
+
+				<div class="field" id="prompt-b-wrap">
+					<label class="field-label" for="prompt-b">
+						<span>Prompt B</span>
+					</label>
+					<textarea class="textarea" id="prompt-b">Can you reimburse the double billing payment asap?</textarea>
+				</div>
 			</div>
 
-			<div class="field field-span-2">
-				<label class="field-label" for="instructions-input">
-					<span>Question</span>
-				</label>
-				<input type="text" class="input" id="instructions-input" value="Is the user asking for a refund?" />
+			<div class="action-bar">
+				<div class="action-left">
+					<button type="button" class="btn-solid btn-sm" id="run-btn">
+						<span id="run-btn-label">Run diff</span>
+					</button>
+					<span class="kbd-hint">Cmd/Ctrl + Enter</span>
+				</div>
+				<div class="action-right">
+					<button type="button" class="copy-btn" id="copy-curl-btn">
+						${COPY_SVG}
+						<span id="copy-curl-label">Copy cURL</span>
+					</button>
+					<button type="button" class="copy-btn" id="copy-fetch-btn">
+						${COPY_SVG}
+						<span id="copy-fetch-label">Copy fetch</span>
+					</button>
+				</div>
 			</div>
-		</div>
+		</section>
 
-		<div class="field" id="options-field" style="display:none;">
-			<label class="field-label" for="options-input">
-				<span id="options-label">Options</span>
-				<span class="field-hint">comma-separated</span>
-			</label>
-			<input type="text" class="input" id="options-input" value="billing, technical, account" />
-		</div>
-
-		<div class="prompts-grid" id="prompts-grid">
-			<div class="field">
-				<label class="field-label" for="prompt-a">
-					<span id="prompt-a-label">Prompt A</span>
-				</label>
-				<textarea class="textarea" id="prompt-a">Please refund my duplicate invoice charge immediately!</textarea>
+		<section class="results-stack" id="results-section" aria-live="polite">
+			<div class="verdict-bar single" id="verdict-bar">
+				<div class="verdict-main">
+					<h2 class="verdict-title" id="verdict-title">Ready</h2>
+					<span class="verdict-meta" id="verdict-meta"></span>
+				</div>
+				<div class="verdict-seeds" id="verdict-seeds"></div>
 			</div>
 
-			<div class="field" id="prompt-b-wrap">
-				<label class="field-label" for="prompt-b">
-					<span>Prompt B</span>
-				</label>
-				<textarea class="textarea" id="prompt-b">Can you reimburse the double billing payment asap?</textarea>
+			<div class="telemetry-panel" id="telemetry-panel" style="display:none;">
+				<div id="telemetry-rows"></div>
 			</div>
-		</div>
 
-		<div class="action-bar">
-			<div class="action-left">
-				<button type="button" class="btn btn-primary" id="run-btn">
-					<span id="run-btn-label">Run diff</span>
-				</button>
-				<span class="kbd-hint">Cmd/Ctrl + Enter</span>
-			</div>
-			<div class="action-right">
-				<button type="button" class="btn btn-ghost" id="copy-curl-btn">
-					${COPY_SVG}
-					<span id="copy-curl-label">Copy cURL</span>
-				</button>
-				<button type="button" class="btn btn-ghost" id="copy-fetch-btn">
-					${COPY_SVG}
-					<span id="copy-fetch-label">Copy fetch</span>
-				</button>
-			</div>
-		</div>
-	</section>
-
-	<section class="results-stack" id="results-section" aria-live="polite">
-		<div class="verdict-bar single" id="verdict-bar">
-			<div class="verdict-main">
-				<h2 class="verdict-title" id="verdict-title">Ready</h2>
-				<span class="verdict-meta" id="verdict-meta"></span>
-			</div>
-			<div class="verdict-seeds" id="verdict-seeds"></div>
-		</div>
-
-		<div class="telemetry-panel" id="telemetry-panel" style="display:none;">
-			<div id="telemetry-rows"></div>
-		</div>
-
-		<div class="outputs-grid" id="outputs-grid" style="display:none;"></div>
-	</section>
-</div>
+			<div class="outputs-grid" id="outputs-grid" style="display:none;"></div>
+		</section>
+	</div>
+</main>
 `;
 
 const PLAYGROUND_SCRIPT = `
@@ -506,7 +508,7 @@ const PLAYGROUND_SCRIPT = `
 
 	function renderAnswerVisual(ans, promptText) {
 		if (!ans) {
-			return '<div class="mono" style="font-size:12px; color:var(--ink-muted);">No answer</div>';
+			return '<div class="mono" style="font-size:12px; color:var(--muted);">No answer</div>';
 		}
 
 		if (ans.type === "noul" || ans.type === "predicate") {
@@ -558,26 +560,37 @@ const PLAYGROUND_SCRIPT = `
 		if (ans.type === "score") {
 			const items = [];
 			if (Array.isArray(ans.probabilities)) {
-				for (const item of ans.probabilities) {
-					const isWin = item.value === ans.score;
+				let bestIdx = 0;
+				for (let i = 1; i < ans.probabilities.length; i++) {
+					if (Number(ans.probabilities[i].probability || 0) > Number(ans.probabilities[bestIdx].probability || 0)) {
+						bestIdx = i;
+					}
+				}
+				for (let i = 0; i < ans.probabilities.length; i++) {
+					const item = ans.probabilities[i];
+					const isWin = i === bestIdx;
 					items.push({
 						label: item.value + ": " + (item.label || item.value),
 						prob: Number(item.probability || 0),
 						winner: isWin,
-						badge: isWin ? "Score " + ans.score : "",
+						badge: isWin ? "Score " + Number(ans.score || 0).toFixed(2) : "",
 					});
 				}
 			} else if (ans.probabilities && typeof ans.probabilities === "object") {
 				const legend = ans.legend || {};
-				for (const [k, v] of Object.entries(ans.probabilities)) {
-					const idx = Number(k);
-					const isWin = idx === ans.score;
+				const entries = Object.entries(ans.probabilities);
+				let bestKey = entries[0] ? entries[0][0] : "";
+				for (const [k, v] of entries) {
+					if (Number(v || 0) > Number(ans.probabilities[bestKey] || 0)) bestKey = k;
+				}
+				for (const [k, v] of entries) {
+					const isWin = k === bestKey;
 					const lbl = legend[k] ? k + ": " + legend[k] : k;
 					items.push({
 						label: lbl,
 						prob: Number(v || 0),
 						winner: isWin,
-						badge: isWin ? "Score " + ans.score : "",
+						badge: isWin ? "Score " + Number(ans.score || 0).toFixed(2) : "",
 					});
 				}
 			}
@@ -651,7 +664,7 @@ const PLAYGROUND_SCRIPT = `
 			);
 		}
 
-		return '<div class="mono" style="font-size:12px; color:var(--ink-muted);">See JSON</div>';
+		return '<div class="mono" style="font-size:12px; color:var(--muted);">See JSON</div>';
 	}
 
 	function renderBars(items) {
@@ -765,13 +778,32 @@ const PLAYGROUND_SCRIPT = `
 	async function execute() {
 		if (state.running) return;
 		state.running = true;
+		const runMode = state.mode;
+		const textA = promptAInput.value;
+		const textB = promptBInput.value;
 		runBtn.disabled = true;
+		dialectSelect.disabled = true;
+		qtypeSelect.disabled = true;
 		runBtnLabel.textContent = "Running...";
 
 		try {
-			if (state.mode === "diff") {
-				const resA = await callApi(promptAInput.value);
-				const resB = await callApi(promptBInput.value);
+			if (runMode === "diff") {
+				const resA = await callApi(textA);
+				const resB = await callApi(textB);
+				if (!resA.ok || !resB.ok) {
+					const failed = !resA.ok ? resA : resB;
+					verdictBar.className = "verdict-bar error";
+					verdictTitle.textContent = "Error " + failed.status;
+					verdictMeta.textContent =
+						(failed.body && failed.body.error && failed.body.error.message) || "Request failed";
+					verdictSeeds.innerHTML = "";
+					telemetryPanel.style.display = "none";
+					outputsGrid.style.display = "grid";
+					outputsGrid.classList.remove("single-mode");
+					outputsGrid.innerHTML =
+						renderOutputCard("Response A", resA) + renderOutputCard("Response B", resB);
+					return;
+				}
 				const sameSeed = Boolean(resA.headers.seed && resA.headers.seed === resB.headers.seed);
 
 				verdictBar.className = "verdict-bar " + (sameSeed ? "match" : "distinct");
@@ -796,7 +828,7 @@ const PLAYGROUND_SCRIPT = `
 					renderOutputCard("Response B", resB);
 				animateProbabilityBars();
 			} else {
-				const resA = await callApi(promptAInput.value);
+				const resA = await callApi(textA);
 				verdictBar.className = "verdict-bar " + (resA.ok ? "single" : "error");
 				verdictTitle.textContent = resA.ok ? "OK" : "Error " + resA.status;
 				verdictMeta.textContent = resA.ok
@@ -806,8 +838,8 @@ const PLAYGROUND_SCRIPT = `
 					? "<span>Seed: " + escapeHtml(resA.headers.seed.slice(0, 16)) + "</span>"
 					: "";
 
-				telemetryPanel.style.display = "block";
-				telemetryRows.innerHTML = renderTelemetryRow("Req", resA.headers);
+				telemetryPanel.style.display = resA.ok ? "block" : "none";
+				telemetryRows.innerHTML = resA.ok ? renderTelemetryRow("Req", resA.headers) : "";
 
 				outputsGrid.style.display = "grid";
 				outputsGrid.classList.add("single-mode");
@@ -819,9 +851,13 @@ const PLAYGROUND_SCRIPT = `
 			verdictTitle.textContent = "Error";
 			verdictMeta.textContent = err instanceof Error ? err.message : String(err);
 			verdictSeeds.innerHTML = "";
+			telemetryPanel.style.display = "none";
+			outputsGrid.style.display = "none";
 		} finally {
 			state.running = false;
 			runBtn.disabled = false;
+			dialectSelect.disabled = false;
+			qtypeSelect.disabled = false;
 			runBtnLabel.textContent = state.mode === "diff" ? "Run diff" : "Run";
 		}
 	}
