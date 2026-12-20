@@ -1,11 +1,7 @@
 import { renderPage } from "./styles.ts";
 
-const ARROW_SVG = `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-	<path d="M3.5 9h11M10.5 5l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>`;
-
-const COPY_SVG = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-	<rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/>
+const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+	<rect x="5" y="5" width="9" height="9" rx="1" stroke="currentColor" stroke-width="1.4"/>
 	<path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" stroke="currentColor" stroke-width="1.4"/>
 </svg>`;
 
@@ -237,6 +233,21 @@ function escapeHtml(str: string): string {
 		.replace(/"/g, "&quot;");
 }
 
+function highlightJs(code: string): string {
+	const escaped = escapeHtml(code);
+	const tokenRe =
+		/(\/\/[^\n]*)|(&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;)|(\b(?:import|from|const|let|var|await|async|new|return|true|false|null)\b)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*(?=\s*:))|([{}[\](),;])/g;
+	return escaped.replace(tokenRe, (match, com, str, kw, num, prop, punc) => {
+		if (com) return `<span class="tok-com">${com}</span>`;
+		if (str) return `<span class="tok-str">${str}</span>`;
+		if (kw) return `<span class="tok-kw">${kw}</span>`;
+		if (num) return `<span class="tok-num">${num}</span>`;
+		if (prop) return `<span class="tok-prop">${prop}</span>`;
+		if (punc) return `<span class="tok-punc">${punc}</span>`;
+		return match;
+	});
+}
+
 const sdkButtonsHtml = SDK_TABS.map(
 	(tab, idx) =>
 		`<button type="button" class="sdk-tab" role="tab" id="tab-${tab.id}" aria-controls="sdk-panel" aria-selected="${idx === 0 ? "true" : "false"}" data-sdk="${tab.id}">${tab.label}</button>`,
@@ -252,125 +263,54 @@ const firstTab = SDK_TABS[0]!;
 
 const LANDING_BODY = `
 <section class="hero-section">
-	<div class="reveal">
+	<div>
 		<h1 class="hero-title">Decisions API, powered purely by vibes.</h1>
-		<p class="hero-lead">
-			In 2026 every major AI lab launched a Decisions API to return calibrated probabilities, choices, scores, and spans instead of prose.
-			vibes.api is a zero-auth, zero-LLM, deterministic drop-in replacement at <span class="mono">vibes.anaskhan.me</span>. Swap one <span class="mono">baseURL</span> and keep your existing SDK code intact.
-		</p>
+		<p class="hero-lead">Deterministic yet random. Zero-auth drop-in replacement for 2026 Decisions SDKs at <span class="mono">vibes.anaskhan.me</span>.</p>
 		<div class="hero-actions">
-			<a class="btn btn-primary" href="/playground">Open Playground ${ARROW_SVG}</a>
-			<a class="btn btn-secondary" href="#sdk-swap">See 1-line SDK swap</a>
-		</div>
-		<div class="hero-meta-strip">
-			<div class="hero-meta-item">
-				<span class="hero-meta-value">9 dialects</span>
-				<span class="hero-meta-label">OpenAI, Gemini, Jev, Clef, and more</span>
-			</div>
-			<div class="hero-meta-item">
-				<span class="hero-meta-value">$0.00 / req</span>
-				<span class="hero-meta-label">No API key, no GPU, no token bill</span>
-			</div>
-			<div class="hero-meta-item">
-				<span class="hero-meta-value">8-band LSH</span>
-				<span class="hero-meta-label">Stable across rewording and typos</span>
-			</div>
+			<a class="btn btn-primary" href="/playground">Open Playground</a>
+			<a class="btn btn-secondary" href="#sdk-swap">SDK examples</a>
 		</div>
 	</div>
 
-	<aside class="instrument-plate reveal reveal-delay-1" aria-label="Perturbation stability example">
-		<div class="plate-header">
-			<span>Calibration stability check</span>
-			<span class="plate-badge">Identical vibe</span>
+	<aside class="live-check" aria-label="Live stability check">
+		<div class="live-check-head">
+			<span>POST /v1/decisions</span>
+			<button type="button" class="btn btn-ghost btn-sm" id="hero-run-btn">Run live check</button>
 		</div>
-		<div class="plate-body">
-			<div class="plate-prompt-pair">
-				<div class="plate-prompt-row">
-					<span class="plate-tag">A</span>
-					<span class="plate-prompt-text">Please refund my duplicate invoice charge immediately!</span>
-				</div>
-				<div class="plate-prompt-row">
-					<span class="plate-tag">B</span>
-					<span class="plate-prompt-text">Can you reimburse the double billing payment asap?</span>
-				</div>
+		<div class="live-check-body">
+			<div class="live-prompt-row">
+				<span class="live-tag">A</span>
+				<input type="text" class="live-input" id="hero-prompt-a" aria-label="Prompt A" value="Please refund my duplicate invoice charge immediately!" />
 			</div>
-			<div class="plate-converge">
-				<span class="plate-converge-line"></span>
-				<span>Canonical + 8-band LSH</span>
-				<span class="plate-converge-line"></span>
+			<div class="live-prompt-row">
+				<span class="live-tag">B</span>
+				<input type="text" class="live-input" id="hero-prompt-b" aria-label="Prompt B" value="Can you reimburse the double billing payment asap?" />
 			</div>
-			<div class="plate-readout">
-				<div class="plate-readout-row">
-					<span class="plate-readout-key">X-Vibes-Match</span>
-					<span class="plate-readout-val">exact / lsh (J = 1.00)</span>
+			<div class="live-readout" aria-live="polite">
+				<div class="live-readout-row">
+					<span class="live-readout-key">X-Vibes-Match</span>
+					<span class="live-readout-val" id="hero-match">Running...</span>
 				</div>
-				<div class="plate-readout-row">
-					<span class="plate-readout-key">X-Vibes-Seed</span>
-					<span class="plate-readout-val">a94f2c18e0b3... (A === B)</span>
+				<div class="live-readout-row">
+					<span class="live-readout-key">X-Vibes-Seed</span>
+					<span class="live-readout-val" id="hero-seed">...</span>
 				</div>
-				<div class="plate-readout-row">
-					<span class="plate-readout-key">answers.refund</span>
-					<span class="plate-readout-val">0.841203</span>
+				<div class="live-readout-row">
+					<span class="live-readout-key">answers.refund</span>
+					<span class="live-readout-val" id="hero-prob">...</span>
 				</div>
-				<div class="plate-bar-track" aria-hidden="true">
-					<div class="plate-bar-fill" style="width: 84.1%"></div>
+				<div class="live-bar-track" aria-hidden="true">
+					<div class="live-bar-fill" id="hero-bar"></div>
 				</div>
+				<pre class="live-json" id="hero-json"></pre>
 			</div>
 		</div>
 	</aside>
 </section>
 
-<section class="landing-section" id="pipeline">
-	<div class="section-head">
-		<div>
-			<h2 class="section-title">How a vibe stays deterministic</h2>
-			<p class="section-desc">Three lightweight stages run on Cloudflare Workers to keep paraphrased prompts pinned to the same seed while keeping opposite negations separate.</p>
-		</div>
-	</div>
-
-	<div class="pipeline-grid">
-		<article class="pipeline-stage">
-			<div class="stage-top">
-				<span class="stage-num">Stage 1</span>
-				<span class="stage-metric">Canonicalizer</span>
-			</div>
-			<h3 class="stage-title">Deterministic normalization</h3>
-			<p class="stage-body">Expands English contractions, strips polite filler phrases, folds common domain synonyms, and normalizes punctuation so reworded requests collapse to one clean string.</p>
-			<div class="stage-spec">contractions -> filler strip -> synonym fold<br/>negation polarity preserved separately</div>
-		</article>
-
-		<div class="pipeline-connector" aria-hidden="true">${ARROW_SVG}</div>
-
-		<article class="pipeline-stage">
-			<div class="stage-top">
-				<span class="stage-num">Stage 2</span>
-				<span class="stage-metric">Edge KV + LSH</span>
-			</div>
-			<h3 class="stage-title">8-band MinHash LSH</h3>
-			<p class="stage-body">Computes 16-hash MinHash signatures over tokens and character 3-grams, split into 8 bands of 2 rows on Cloudflare KV. Candidates must pass a 0.55 exact Jaccard check and matching negation polarity.</p>
-			<div class="stage-spec">8 bands x 2 rows | J >= 0.55<br/>negation guard blocks opposite flips</div>
-		</article>
-
-		<div class="pipeline-connector" aria-hidden="true">${ARROW_SVG}</div>
-
-		<article class="pipeline-stage">
-			<div class="stage-top">
-				<span class="stage-num">Stage 3</span>
-				<span class="stage-metric">xoshiro128**</span>
-			</div>
-			<h3 class="stage-title">Calibrated Vibe PRNG</h3>
-			<p class="stage-body">Seeds a deterministic xoshiro128** PRNG per question ID and dialect, sampling normalized probabilities that sum to 1.0, ordinal scores, text spans, and bounding boxes.</p>
-			<div class="stage-spec">noul | choice | multi_choice | score<br/>locate | box | order | zero LLM calls</div>
-		</article>
-	</div>
-</section>
-
 <section class="landing-section" id="sdk-swap">
 	<div class="section-head">
-		<div>
-			<h2 class="section-title">Drop-in SDK switcher</h2>
-			<p class="section-desc">Point any official 2026 Decisions SDK at <span class="mono">https://vibes.anaskhan.me</span>. Any API key string is accepted, and every response includes diagnostic <span class="mono">X-Vibes-*</span> headers.</p>
-		</div>
+		<h2 class="section-title">Drop-in SDK switcher</h2>
 	</div>
 
 	<div class="sdk-shell">
@@ -380,28 +320,111 @@ const LANDING_BODY = `
 		<div id="sdk-panel" role="tabpanel">
 			<div class="sdk-meta-bar">
 				<div class="sdk-meta-info">
-					<span class="sdk-endpoint-pill" id="sdk-endpoint">${escapeHtml(firstTab.endpoint)}</span>
-					<span class="sdk-model-label">model: <strong id="sdk-model" style="color:#e5ebf5">${escapeHtml(firstTab.model)}</strong></span>
+					<span class="sdk-endpoint" id="sdk-endpoint">${escapeHtml(firstTab.endpoint)}</span>
+					<span class="sdk-model" id="sdk-model">${escapeHtml(firstTab.model)}</span>
 				</div>
 				<button type="button" class="sdk-copy-btn" id="sdk-copy-btn">
 					${COPY_SVG}
-					<span id="sdk-copy-label">Copy snippet</span>
+					<span id="sdk-copy-label">Copy</span>
 				</button>
 			</div>
 			<div class="sdk-code-wrap">
-				<pre class="sdk-code" id="sdk-code">${escapeHtml(firstTab.code)}</pre>
+				<pre class="sdk-code" id="sdk-code">${highlightJs(firstTab.code)}</pre>
 			</div>
 		</div>
 	</div>
 </section>
 
+<section class="landing-section" id="benchmarks">
+	<div class="section-head">
+		<h2 class="section-title">Benchmarks</h2>
+		<span class="mono" style="font-size:12px;color:var(--ink-muted)">AA Decision Index v2.1 vs vibes-1 (2,000 tasks)</span>
+	</div>
+
+	<div class="matrix-wrap">
+		<table class="matrix-table">
+			<thead>
+				<tr>
+					<th>Model</th>
+					<th>Accuracy</th>
+					<th>Brier (lower is better)</th>
+					<th>Latency</th>
+					<th>Input / 1M tok</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr class="bench-row-vibes">
+					<td class="matrix-provider">vibes-1 (Vibes API)</td>
+					<td class="mono">51.2% (2-way) / 24.5% (4-way)</td>
+					<td class="mono">0.399</td>
+					<td class="mono">&lt;1 ms</td>
+					<td class="mono">$0.000</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">gemini-decision-2</td>
+					<td class="mono">66.8</td>
+					<td class="mono">0.138</td>
+					<td class="mono">123 ms</td>
+					<td class="mono">$0.100</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">d1.3-ultra (Liquid AI)</td>
+					<td class="mono">64.3</td>
+					<td class="mono">0.148</td>
+					<td class="mono">191 ms</td>
+					<td class="mono">$0.042</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">pplx-decider-v1.3</td>
+					<td class="mono">53.7</td>
+					<td class="mono">0.180</td>
+					<td class="mono">289 ms</td>
+					<td class="mono">$0.020</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">Microsoft-Decision-1.1</td>
+					<td class="mono">48.5</td>
+					<td class="mono">0.160</td>
+					<td class="mono">123 ms</td>
+					<td class="mono">$0.042</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">jev-1.14 (TypeSafe)</td>
+					<td class="mono">46.6</td>
+					<td class="mono">0.187</td>
+					<td class="mono">92 ms</td>
+					<td class="mono">$0.042</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">pplx-decider-flash-v1.3</td>
+					<td class="mono">40.1</td>
+					<td class="mono">0.172</td>
+					<td class="mono">178 ms</td>
+					<td class="mono">$0.010</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">Clef (Cloudflare)</td>
+					<td class="mono">41.3</td>
+					<td class="mono">0.227</td>
+					<td class="mono">354 ms</td>
+					<td class="mono">$0.240</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">gpt-6-luna-decisions</td>
+					<td class="mono">37.9</td>
+					<td class="mono">0.186</td>
+					<td class="mono">206 ms</td>
+					<td class="mono">$0.100</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+</section>
+
 <section class="landing-section" id="matrix">
 	<div class="section-head">
-		<div>
-			<h2 class="section-title">Provider and endpoint matrix</h2>
-			<p class="section-desc">All routes support CORS, return <span class="mono">X-Vibes-Dialect</span>, <span class="mono">X-Vibes-Match</span>, <span class="mono">X-Vibes-Seed</span>, <span class="mono">X-Vibes-Canonical</span>, and <span class="mono">X-Vibes-Jaccard</span>, and require zero authentication.</p>
-		</div>
-		<a class="btn btn-ghost" href="/v1/models">Inspect /v1/models JSON</a>
+		<h2 class="section-title">Endpoints</h2>
+		<a class="btn btn-ghost" href="/v1/models">/v1/models</a>
 	</div>
 
 	<div class="matrix-wrap">
@@ -409,9 +432,8 @@ const LANDING_BODY = `
 			<thead>
 				<tr>
 					<th>Provider</th>
-					<th>POST endpoint</th>
-					<th>Supported models</th>
-					<th>Schema</th>
+					<th>Endpoint</th>
+					<th>Models</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -419,74 +441,56 @@ const LANDING_BODY = `
 					<td class="matrix-provider">OpenAI</td>
 					<td class="matrix-route">/v1/decisions, /openai/v1/decisions</td>
 					<td class="matrix-models">gpt-6-luna</td>
-					<td><span class="schema-tag">Array questions</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">Vercel AI Gateway</td>
 					<td class="matrix-route">/v1/decisions</td>
 					<td class="matrix-models">openai/gpt-6-luna-decisions</td>
-					<td><span class="schema-tag">Array + gateway meta</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">Google Gemini</td>
 					<td class="matrix-route">/v1beta/decisions</td>
 					<td class="matrix-models">gemini-decision-1, gemini-decision-2</td>
-					<td><span class="schema-tag">Map + modality usage</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">TypeSafe Jev</td>
 					<td class="matrix-route">/v1/systemone</td>
 					<td class="matrix-models">jev-1.13, jev-1.14, jev-1.16</td>
-					<td><span class="schema-tag">System One map</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">Perplexity</td>
 					<td class="matrix-route">/v1/decisions</td>
 					<td class="matrix-models">pplx-decider-v1.3, pplx-decider-flash-v1.3, pplx-decider-latest, guardian-1-decider</td>
-					<td><span class="schema-tag">System One map</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">OpenRouter</td>
 					<td class="matrix-route">/api/v1/decisions, /api/v1/systemone</td>
 					<td class="matrix-models">typesafe/jev-1.14</td>
-					<td><span class="schema-tag">System One + cost: 0</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">Microsoft Foundry</td>
 					<td class="matrix-route">/providers/microsoft/v1/systemone</td>
 					<td class="matrix-models">microsoft-decision-1, microsoft-decision-1.1</td>
-					<td><span class="schema-tag">System One map</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">Cloudflare Clef</td>
 					<td class="matrix-route">/client/v4/accounts/:id/ai/run</td>
 					<td class="matrix-models">@cf/cloudflare/clef, clef-2, clef-flash, clef-omni</td>
-					<td><span class="schema-tag">CF envelope</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">Liquid AI</td>
 					<td class="matrix-route">/decisions/v1/systemone</td>
 					<td class="matrix-models">d1.3, d1.3-ultra, d1.2</td>
-					<td><span class="schema-tag">System One map</span></td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">Native Vibes</td>
 					<td class="matrix-route">/v1/vibes</td>
 					<td class="matrix-models">vibes-1</td>
-					<td><span class="schema-tag">Shorthand or map</span></td>
 				</tr>
 			</tbody>
 		</table>
 	</div>
 </section>
-
-<div class="cta-band">
-	<div>
-		<h2 class="cta-band-title">Test perturbation stability live</h2>
-		<p class="cta-band-desc">Compare paraphrased prompts side by side, trigger the negation guard, inspect KV LSH headers, and export ready-to-run cURL or fetch snippets.</p>
-	</div>
-	<a class="btn btn-primary" href="/playground">Launch Playground ${ARROW_SVG}</a>
-</div>
 `;
 
 const LANDING_SCRIPT = `
@@ -501,6 +505,39 @@ const LANDING_SCRIPT = `
 	let currentId = "openai";
 	let copyTimer = null;
 
+	function esc(s) {
+		return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+	}
+
+	function highlightJs(code) {
+		const re = /(\\/\\/[^\\n]*)|(&quot;(?:\\\\.|[^&]|&(?!quot;))*?&quot;)|(\\b(?:import|from|const|let|var|await|async|new|return|true|false|null)\\b)|(\\b\\d+(?:\\.\\d+)?\\b)|(\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*:))|([{}[\\](),;])/g;
+		return esc(code).replace(re, (m, com, str, kw, num, prop, punc) => {
+			if (com) return '<span class="tok-com">' + com + "</span>";
+			if (str) return '<span class="tok-str">' + str + "</span>";
+			if (kw) return '<span class="tok-kw">' + kw + "</span>";
+			if (num) return '<span class="tok-num">' + num + "</span>";
+			if (prop) return '<span class="tok-prop">' + prop + "</span>";
+			if (punc) return '<span class="tok-punc">' + punc + "</span>";
+			return m;
+		});
+	}
+
+	function highlightJson(text) {
+		const re = /(&quot;(?:\\\\.|[^&]|&(?!quot;))*?&quot;)(\\s*:)?|(\\b(?:true|false)\\b)|(\\bnull\\b)|(-?\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b)|([{}[\\],:])/g;
+		return esc(text).replace(re, (m, str, colon, bool, nul, num, punc) => {
+			if (str) {
+				return colon
+					? '<span class="tok-key">' + str + '</span><span class="tok-punc">' + colon + "</span>"
+					: '<span class="tok-str">' + str + "</span>";
+			}
+			if (bool) return '<span class="tok-bool">' + bool + "</span>";
+			if (nul) return '<span class="tok-null">' + nul + "</span>";
+			if (num) return '<span class="tok-num">' + num + "</span>";
+			if (punc) return '<span class="tok-punc">' + punc + "</span>";
+			return m;
+		});
+	}
+
 	tabs.forEach((tab) => {
 		tab.addEventListener("click", () => {
 			const id = tab.getAttribute("data-sdk");
@@ -509,7 +546,7 @@ const LANDING_SCRIPT = `
 			tabs.forEach((t) => t.setAttribute("aria-selected", t === tab ? "true" : "false"));
 			endpointEl.textContent = SDK_DATA[id].endpoint;
 			modelEl.textContent = SDK_DATA[id].model;
-			codeEl.textContent = SDK_DATA[id].code;
+			codeEl.innerHTML = highlightJs(SDK_DATA[id].code);
 		});
 	});
 
@@ -520,21 +557,92 @@ const LANDING_SCRIPT = `
 				await navigator.clipboard.writeText(text);
 				copyLabel.textContent = "Copied";
 			} catch {
-				copyLabel.textContent = "Copy failed";
+				copyLabel.textContent = "Failed";
 			}
 			if (copyTimer) clearTimeout(copyTimer);
 			copyTimer = setTimeout(() => {
-				copyLabel.textContent = "Copy snippet";
-			}, 1600);
+				copyLabel.textContent = "Copy";
+			}, 1500);
 		});
 	}
+
+	const heroRunBtn = document.getElementById("hero-run-btn");
+	const heroPromptA = document.getElementById("hero-prompt-a");
+	const heroPromptB = document.getElementById("hero-prompt-b");
+	const heroMatch = document.getElementById("hero-match");
+	const heroSeed = document.getElementById("hero-seed");
+	const heroProb = document.getElementById("hero-prob");
+	const heroBar = document.getElementById("hero-bar");
+	const heroJson = document.getElementById("hero-json");
+	let heroRunning = false;
+
+	async function postDecision(input) {
+		const res = await fetch("/v1/decisions", {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: "Bearer vibes-demo" },
+			body: JSON.stringify({
+				model: "gpt-6-luna",
+				input,
+				questions: [
+					{ type: "predicate", name: "refund", instructions: "Is the user asking for a refund?" },
+				],
+			}),
+		});
+		const body = await res.json();
+		return {
+			body,
+			match: res.headers.get("X-Vibes-Match") || "unknown",
+			jaccard: res.headers.get("X-Vibes-Jaccard") || "0",
+			seed: res.headers.get("X-Vibes-Seed") || "",
+		};
+	}
+
+	async function runHeroCheck() {
+		if (heroRunning || !heroPromptA || !heroPromptB) return;
+		heroRunning = true;
+		if (heroRunBtn) heroRunBtn.disabled = true;
+		heroMatch.textContent = "Running...";
+		heroMatch.className = "live-readout-val";
+		try {
+			const resA = await postDecision(heroPromptA.value);
+			const resB = await postDecision(heroPromptB.value);
+			const same = Boolean(resA.seed && resA.seed === resB.seed);
+			const ansB = Array.isArray(resB.body.answers) ? resB.body.answers[0] : null;
+			const prob = ansB && typeof ansB.probability === "number" ? ansB.probability : 0;
+
+			heroMatch.textContent = resB.match + " (J = " + resB.jaccard + ")";
+			heroMatch.className = "live-readout-val " + (same ? "is-match" : "is-distinct");
+			heroSeed.textContent = same
+				? resB.seed.slice(0, 12) + " (A === B)"
+				: resA.seed.slice(0, 8) + " !== " + resB.seed.slice(0, 8);
+			heroSeed.className = "live-readout-val " + (same ? "is-match" : "is-distinct");
+			heroProb.textContent = prob.toFixed(6);
+			heroBar.style.transform = "scaleX(" + Math.max(0, Math.min(1, prob)).toFixed(6) + ")";
+			if (heroJson) {
+				heroJson.innerHTML = highlightJson(JSON.stringify(resB.body, null, 2));
+			}
+		} catch {
+			heroMatch.textContent = "Error";
+			heroMatch.className = "live-readout-val is-distinct";
+			heroSeed.textContent = "unavailable";
+			heroProb.textContent = "0";
+			heroBar.style.transform = "scaleX(0)";
+			if (heroJson) heroJson.textContent = "";
+		} finally {
+			heroRunning = false;
+			if (heroRunBtn) heroRunBtn.disabled = false;
+		}
+	}
+
+	if (heroRunBtn) heroRunBtn.addEventListener("click", runHeroCheck);
+	runHeroCheck();
 })();
 `;
 
 export const LANDING_HTML = renderPage({
-	title: "vibes.api, deterministic Decisions API",
+	title: "Vibes API, deterministic yet random",
 	description:
-		"Zero-auth, zero-LLM, deterministic drop-in replacement for OpenAI, Gemini, TypeSafe Jev, Perplexity, OpenRouter, Microsoft Foundry, Cloudflare Clef, Liquid AI, and Vercel AI Gateway Decisions APIs.",
+		"Deterministic yet random. Zero-auth drop-in replacement for OpenAI, Gemini, TypeSafe Jev, Perplexity, OpenRouter, Microsoft Foundry, Cloudflare Clef, Liquid AI, and Vercel AI Gateway Decisions APIs.",
 	activeNav: "overview",
 	body: LANDING_BODY,
 	script: LANDING_SCRIPT,
