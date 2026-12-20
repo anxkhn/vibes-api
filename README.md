@@ -15,7 +15,7 @@
 
 # Vibes API
 
-> **Live API & Playground:** [vibes.anaskhan.me](https://vibes.anaskhan.me) · **Launch Film (1080p):** [cdn.anaskhan.me/vibes/debut.mp4](https://cdn.anaskhan.me/vibes/debut.mp4?v=4) · **All 4 Debut Cuts:** [labs.anaskhan.me/debut/gallery](https://labs.anaskhan.me/debut/gallery/)
+> **Live API & Playground:** [vibes.anaskhan.me](https://vibes.anaskhan.me) · **Launch Film (1080p):** [cdn.anaskhan.me/vibes/debut.mp4](https://cdn.anaskhan.me/vibes/debut.mp4?v=4)
 
 **Deterministic, yet random.** Every major lab is shipping a System One or Decisions model with pre-training, post-training, and a research paper. Vibes API skips all three. Point any 2026 Decisions SDK at `https://vibes.anaskhan.me` and get schema-compliant, perturbation-resilient answers powered purely by vibes, with no API key, no GPU cluster, and `$0.000 / 1M` tokens.
 

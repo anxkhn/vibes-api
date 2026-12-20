@@ -618,7 +618,6 @@ const LANDING_BODY = `
 				<h2 class="section-title">Launch film</h2>
 				<p class="section-sub">Fifty seconds on skipping pre-training, post-training, and the research paper.</p>
 			</div>
-			<a class="btn-secondary mono" href="https://labs.anaskhan.me/debut/gallery/" target="_blank" rel="noreferrer">All 4 cuts</a>
 		</div>
 		<div class="film-frame">
 			<video
