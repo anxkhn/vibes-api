@@ -10,6 +10,7 @@ const PLAYGROUND_BODY = `
 	<div class="workbench-header">
 		<h1 class="workbench-title">Vibes Workbench</h1>
 		<div class="mode-switch" role="group" aria-label="Mode">
+			<span class="mode-indicator" id="mode-indicator" aria-hidden="true"></span>
 			<button type="button" class="mode-btn" id="mode-diff" aria-pressed="true">Stability Diff (A vs B)</button>
 			<button type="button" class="mode-btn" id="mode-single" aria-pressed="false">Single Request</button>
 		</div>
@@ -272,6 +273,7 @@ const PLAYGROUND_SCRIPT = `
 
 	const modeDiffBtn = document.getElementById("mode-diff");
 	const modeSingleBtn = document.getElementById("mode-single");
+	const modeIndicator = document.getElementById("mode-indicator");
 	const dialectSelect = document.getElementById("dialect-select");
 	const endpointHint = document.getElementById("endpoint-hint");
 	const qtypeSelect = document.getElementById("qtype-select");
@@ -331,6 +333,15 @@ const PLAYGROUND_SCRIPT = `
 		return items.length >= 2 ? items : fallback;
 	}
 
+	function positionModeIndicator() {
+		if (!modeIndicator) return;
+		const activeBtn = state.mode === "diff" ? modeDiffBtn : modeSingleBtn;
+		if (!activeBtn) return;
+		const left = activeBtn.offsetLeft;
+		const width = activeBtn.offsetWidth;
+		modeIndicator.style.transform = "translate3d(" + left + "px, 0, 0) scaleX(" + width + ")";
+	}
+
 	function setMode(mode) {
 		state.mode = mode;
 		const isDiff = mode === "diff";
@@ -340,6 +351,7 @@ const PLAYGROUND_SCRIPT = `
 		promptsGrid.classList.toggle("single-mode", !isDiff);
 		promptALabel.textContent = isDiff ? "Prompt A" : "Prompt";
 		runBtnLabel.textContent = isDiff ? "Run diff" : "Run";
+		positionModeIndicator();
 	}
 
 	function syncControls() {
@@ -919,6 +931,8 @@ const PLAYGROUND_SCRIPT = `
 	wireCopy(copyCurlBtn, copyCurlLabel, "Copy cURL", buildCurlSnippet);
 	wireCopy(copyFetchBtn, copyFetchLabel, "Copy fetch", buildFetchSnippet);
 
+	window.addEventListener("resize", positionModeIndicator);
+	requestAnimationFrame(positionModeIndicator);
 	applyPreset("synonym", true);
 })();
 `;

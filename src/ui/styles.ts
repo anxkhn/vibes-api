@@ -35,6 +35,7 @@ export const SHARED_CSS = `
 	--diff-line: #fecdca;
 	--font-sans: "Figtree", system-ui, -apple-system, sans-serif;
 	--font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+	--ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 *, *::before, *::after {
@@ -156,12 +157,21 @@ a {
 	text-decoration: none;
 	border: 1px solid var(--cobalt);
 	cursor: pointer;
-	transition: background 0.15s, border-color 0.15s;
+	transition: background 0.15s, border-color 0.15s, transform 0.14s var(--ease-out-quint);
 }
 
 .btn-solid:hover:not(:disabled) {
 	background: var(--cobalt-deep);
 	border-color: var(--cobalt-deep);
+}
+
+.btn-solid:active:not(:disabled),
+.btn-outline:active:not(:disabled),
+.copy-btn:active,
+.run-btn:active:not(:disabled),
+.preset-btn:active,
+.mutate-btn:active {
+	transform: scale(0.98);
 }
 
 .btn-solid:disabled {
@@ -401,7 +411,114 @@ a {
 	background: var(--match);
 	transform-origin: left;
 	transform: scaleX(0);
-	transition: transform 0.25s ease;
+	transition: transform 0.32s var(--ease-out-quint);
+}
+
+/* Perturbation Matrix */
+.perturb-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 10px;
+}
+
+.perturb-label {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	color: rgba(255, 255, 255, 0.65);
+	margin-right: 4px;
+}
+
+.mutate-btn {
+	background: rgba(8, 18, 62, 0.4);
+	border: 1px solid rgba(255, 255, 255, 0.22);
+	color: rgba(255, 255, 255, 0.88);
+	font-family: var(--font-mono);
+	font-size: 11.5px;
+	padding: 5px 9px;
+	cursor: pointer;
+	transition: background 0.16s var(--ease-out-quint), border-color 0.16s var(--ease-out-quint), color 0.16s var(--ease-out-quint), transform 0.14s var(--ease-out-quint);
+}
+
+.mutate-btn:hover {
+	background: rgba(255, 255, 255, 0.14);
+	border-color: rgba(255, 255, 255, 0.6);
+	color: #ffffff;
+}
+
+.mutate-btn.active {
+	background: #ffffff;
+	border-color: #ffffff;
+	color: var(--cobalt-deep);
+	font-weight: 600;
+}
+
+.mutate-btn[data-mutation="negated"].active {
+	background: var(--diff);
+	border-color: var(--diff);
+	color: #3a0d08;
+}
+
+/* Bespoke Vibe Calibration Dial */
+.dial-plate {
+	background: var(--cobalt-panel);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	padding: 12px 16px 10px;
+	margin-bottom: 14px;
+}
+
+.dial-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 4px;
+	font-size: 11.5px;
+	color: rgba(255, 255, 255, 0.72);
+}
+
+.dial-state {
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: #ffffff;
+}
+
+.dial-state.is-match {
+	color: var(--match);
+}
+
+.dial-state.is-diff {
+	color: var(--diff);
+}
+
+.dial-svg {
+	display: block;
+	width: 100%;
+	max-width: 340px;
+	height: auto;
+	margin: 0 auto;
+	overflow: visible;
+}
+
+.dial-needle-group {
+	transform-origin: 160px 104px;
+	transition: transform 0.52s var(--ease-out-quint);
+}
+
+.dial-ref-group {
+	transform-origin: 160px 104px;
+	transition: transform 0.42s var(--ease-out-quint), opacity 0.25s ease;
+}
+
+.dial-meta {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+	margin-top: 4px;
+	font-size: 11.5px;
+	color: rgba(255, 255, 255, 0.72);
 }
 
 .json-box {
@@ -497,11 +614,25 @@ a {
 }
 
 .sdk-rail {
+	position: relative;
 	border-right: 1px solid var(--line);
 	padding: 10px 0;
 	display: flex;
 	flex-direction: column;
 	background: var(--surface);
+}
+
+.sdk-indicator {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 3px;
+	height: 1px;
+	background: var(--cobalt);
+	transform-origin: top left;
+	transition: transform 0.24s var(--ease-out-quint);
+	pointer-events: none;
+	will-change: transform;
 }
 
 .sdk-tab {
@@ -515,7 +646,7 @@ a {
 	font-weight: 500;
 	color: var(--muted);
 	cursor: pointer;
-	transition: background 0.12s, color 0.12s, border-color 0.12s;
+	transition: background 0.16s var(--ease-out-quint), color 0.16s var(--ease-out-quint);
 }
 
 .sdk-tab:hover {
@@ -525,7 +656,6 @@ a {
 
 .sdk-tab[aria-selected="true"] {
 	color: var(--cobalt);
-	border-left-color: var(--cobalt);
 	background: var(--cobalt-active);
 }
 
@@ -673,12 +803,29 @@ a {
 }
 
 .mode-switch {
+	position: relative;
 	display: inline-flex;
 	background: var(--surface);
 	border: 1px solid var(--line);
 }
 
+.mode-indicator {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 100%;
+	background: var(--cobalt);
+	transform-origin: left center;
+	transition: transform 0.24s var(--ease-out-quint);
+	pointer-events: none;
+	z-index: 0;
+	will-change: transform;
+}
+
 .mode-btn {
+	position: relative;
+	z-index: 1;
 	padding: 9px 16px;
 	border: none;
 	border-right: 1px solid var(--line);
@@ -688,20 +835,20 @@ a {
 	font-weight: 500;
 	color: var(--muted);
 	cursor: pointer;
-	transition: background 0.12s, color 0.12s;
+	transition: color 0.18s var(--ease-out-quint), background 0.15s;
 }
 
 .mode-btn:last-child {
 	border-right: none;
 }
 
-.mode-btn:hover {
+.mode-btn:hover:not([aria-pressed="true"]) {
 	color: var(--ink);
 	background: var(--surface-alt);
 }
 
 .mode-btn[aria-pressed="true"] {
-	background: var(--cobalt);
+	background: transparent;
 	color: #ffffff;
 }
 
@@ -1180,6 +1327,234 @@ a {
 	color: #dce5ff;
 }
 
+/* Why It's Useful (2x2 Architectural Grid) */
+.use-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	background: var(--line);
+	gap: 1px;
+	border: 1px solid var(--line);
+}
+
+.use-cell {
+	background: var(--surface);
+	padding: 26px 28px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.use-num {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--cobalt);
+}
+
+.use-cell h3 {
+	font-size: 17px;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	color: var(--ink);
+	line-height: 1.3;
+}
+
+.use-cell p {
+	font-size: 14.5px;
+	color: var(--muted);
+	line-height: 1.55;
+}
+
+.use-cell code {
+	font-family: var(--font-mono);
+	font-size: 12.5px;
+	color: var(--ink);
+	background: var(--paper-pill);
+	padding: 1px 5px;
+}
+
+/* Rate Limits & Fair Use Spec Strip */
+.spec-strip {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	background: var(--line);
+	gap: 1px;
+	border: 1px solid var(--line);
+}
+
+.spec-cell {
+	background: var(--surface);
+	padding: 22px 22px 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.spec-value {
+	font-family: var(--font-mono);
+	font-size: 20px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	color: var(--cobalt-deep);
+}
+
+.spec-label {
+	font-size: 13.5px;
+	font-weight: 600;
+	color: var(--ink);
+}
+
+.spec-note {
+	font-size: 13px;
+	color: var(--muted);
+	line-height: 1.45;
+}
+
+/* FAQ Accordion */
+.faq-list {
+	background: var(--surface);
+	border: 1px solid var(--line);
+}
+
+.faq-item {
+	border-bottom: 1px solid var(--line);
+}
+
+.faq-item:last-child {
+	border-bottom: none;
+}
+
+.faq-q {
+	list-style: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 20px;
+	padding: 18px 22px;
+	font-size: 15.5px;
+	font-weight: 600;
+	color: var(--ink);
+	cursor: pointer;
+	transition: background 0.15s, color 0.15s;
+}
+
+.faq-q::-webkit-details-marker {
+	display: none;
+}
+
+.faq-q:hover {
+	background: var(--surface-alt);
+	color: var(--cobalt-deep);
+}
+
+.faq-plus {
+	position: relative;
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+	transition: transform 0.24s var(--ease-out-quint);
+}
+
+.faq-plus::before,
+.faq-plus::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 50%;
+	width: 14px;
+	height: 1.5px;
+	background: var(--cobalt);
+	transform: translateY(-50%);
+}
+
+.faq-plus::after {
+	transform: translateY(-50%) rotate(90deg);
+}
+
+.faq-item[open] .faq-plus {
+	transform: rotate(45deg);
+}
+
+.faq-a {
+	padding: 0 22px 20px;
+	color: var(--muted);
+	font-size: 14.5px;
+	line-height: 1.6;
+	max-width: 72ch;
+	opacity: 0;
+	transform: translateY(-4px);
+	transition: opacity 0.22s var(--ease-out-quint), transform 0.22s var(--ease-out-quint);
+}
+
+.faq-a code {
+	font-family: var(--font-mono);
+	font-size: 12.5px;
+	color: var(--ink);
+	background: var(--paper-pill);
+	padding: 1px 5px;
+}
+
+.faq-item[open] .faq-a {
+	opacity: 1;
+	transform: translateY(0);
+}
+
+@starting-style {
+	.faq-item[open] .faq-a {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+
+/* About Band */
+.about-band {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	padding: 28px 30px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 24px;
+	flex-wrap: wrap;
+}
+
+.about-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 56ch;
+}
+
+.about-copy h2 {
+	font-size: 20px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	color: var(--ink);
+}
+
+.about-copy p {
+	font-size: 14.5px;
+	color: var(--muted);
+	line-height: 1.55;
+}
+
+.about-copy a {
+	color: var(--cobalt);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.about-copy a:hover {
+	color: var(--cobalt-deep);
+}
+
+.about-links {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
 /* Footer */
 .site-footer {
 	margin-top: auto;
@@ -1240,6 +1615,13 @@ a {
 		border-bottom: 1px solid var(--line);
 		padding: 0;
 	}
+	.sdk-indicator {
+		top: auto;
+		bottom: 0;
+		width: 1px;
+		height: 2px;
+		transform-origin: bottom left;
+	}
 	.sdk-tab {
 		border-left: none;
 		border-bottom: 2px solid transparent;
@@ -1248,7 +1630,10 @@ a {
 	}
 	.sdk-tab[aria-selected="true"] {
 		border-left-color: transparent;
-		border-bottom-color: var(--cobalt);
+		border-bottom-color: transparent;
+	}
+	.spec-strip {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	.verdict-grid {
 		grid-template-columns: 1fr;
@@ -1276,7 +1661,9 @@ a {
 @media (max-width: 700px) {
 	.prompts-grid,
 	.outputs-grid,
-	.config-grid {
+	.config-grid,
+	.use-grid,
+	.spec-strip {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.field-span-2 {
@@ -1319,7 +1706,7 @@ ${topHeader}
 ${opts.body}
 <footer class="site-footer">
 	<div class="footer-inner">
-		<span>Vibes API, deterministic yet random.</span>
+		<span>Vibes API, deterministic, yet random.</span>
 		<div class="footer-links mono">
 			<a href="/">Overview</a>
 			<a href="/playground">Playground</a>
