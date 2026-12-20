@@ -357,10 +357,33 @@ const SYNONYMS: Record<string, string> = {
  * Lightweight Porter2/Snowball-inspired English stemmer tuned for short prompts.
  * Conservative on short words (len <= 3) to avoid over-merging distinct terms.
  */
+export const DERIVATIONAL_SUFFIXES: ReadonlyArray<readonly [string, string, number]> = [
+	["ational", "ate", 9],
+	["tional", "tion", 8],
+	["ization", "ize", 9],
+	["fulness", "ful", 9],
+	["ousness", "ous", 9],
+	["iveness", "ive", 9],
+	["biliti", "ble", 8],
+	["ment", "", 7],
+	["ness", "", 7],
+	["able", "", 7],
+	["ible", "", 7],
+	["ally", "", 7],
+	["ily", "y", 6],
+	["ly", "", 5],
+];
+
+function hasNonAscii(input: string): boolean {
+	for (let i = 0; i < input.length; i++) {
+		if (input.charCodeAt(i) > 0x7f) return true;
+	}
+	return false;
+}
+
 export function stemWord(word: string): string {
 	if (word.length <= 3 || NEGATION_TOKENS.has(word)) return word;
-	const irregular = IRREGULAR_LEMMAS[word];
-	if (irregular) return irregular;
+	if (Object.hasOwn(IRREGULAR_LEMMAS, word)) return IRREGULAR_LEMMAS[word]!;
 
 	let w = word;
 
@@ -399,24 +422,7 @@ export function stemWord(word: string): string {
 	}
 
 	// Step 2: common derivational suffixes (conservative length guards)
-	const suffixes: Array<[string, string, number]> = [
-		["ational", "ate", 9],
-		["tional", "tion", 8],
-		["ization", "ize", 9],
-		["fulness", "ful", 9],
-		["ousness", "ous", 9],
-		["iveness", "ive", 9],
-		["biliti", "ble", 8],
-		["ment", "", 7],
-		["ness", "", 7],
-		["able", "", 7],
-		["ible", "", 7],
-		["ally", "", 7],
-		["ily", "y", 6],
-		["ly", "", 5],
-	];
-
-	for (const [suffix, replacement, minLen] of suffixes) {
+	for (const [suffix, replacement, minLen] of DERIVATIONAL_SUFFIXES) {
 		if (w.length >= minLen && w.endsWith(suffix)) {
 			w = w.slice(0, -suffix.length) + replacement;
 			break;
@@ -440,17 +446,23 @@ export interface CanonicalResult {
  * while strictly preserving negation polarity.
  */
 export function canonicalizeText(input: string): CanonicalResult {
-	let text = input
-		.normalize("NFKD")
-		.replace(/\p{Diacritic}/gu, "")
-		.normalize("NFKC")
-		.toLowerCase();
+	let text = hasNonAscii(input)
+		? input
+				.normalize("NFKD")
+				.replace(/\p{Diacritic}/gu, "")
+				.normalize("NFKC")
+				.toLowerCase()
+		: input.toLowerCase();
 
 	// Normalize smart apostrophes
-	text = text.replace(/[\u2018\u2019\u02BC]/g, "'");
+	if (text.includes("\u2018") || text.includes("\u2019") || text.includes("\u02BC")) {
+		text = text.replace(/[\u2018\u2019\u02BC]/g, "'");
+	}
 
-	// Expand contractions
-	text = text.replace(/\b[a-z]+'[a-z]+\b/g, (match) => CONTRACTIONS[match] ?? match);
+	// Expand contractions (prototype-safe lookup)
+	text = text.replace(/\b[a-z]+'[a-z]+\b/g, (match) =>
+		Object.hasOwn(CONTRACTIONS, match) ? CONTRACTIONS[match]! : match,
+	);
 
 	// Normalize numbers, magnitude suffixes, currencies, and percentages (bounded digit lengths prevent ReDoS)
 	text = text.replace(/\b(\d{1,3}),(\d{3})\b/g, "$1$2");
@@ -488,10 +500,10 @@ export function canonicalizeText(input: string): CanonicalResult {
 		}
 		if (STOPWORDS.has(raw)) continue;
 
-		// Check synonym before and after stemming
-		const preSyn = SYNONYMS[raw];
+		// Check synonym before and after stemming (prototype-safe lookup so words like "constructor" never pollute tokens)
+		const preSyn = Object.hasOwn(SYNONYMS, raw) ? SYNONYMS[raw] : undefined;
 		const stemmed = preSyn ?? stemWord(raw);
-		const postSyn = SYNONYMS[stemmed] ?? stemmed;
+		const postSyn = Object.hasOwn(SYNONYMS, stemmed) ? SYNONYMS[stemmed]! : stemmed;
 
 		if (!postSyn || STOPWORDS.has(postSyn)) continue;
 		tokenSet.add(postSyn);
@@ -590,8 +602,12 @@ export function extractStateContent(
 		modalities[mod] = (modalities[mod] ?? 0) + tokens;
 	};
 
+	const MAX_WALK_NODES = 4096;
+	let visitedNodes = 0;
+
 	const walk = (node: unknown, depth: number) => {
-		if (depth > 32 || node === null || node === undefined) return;
+		if (depth > 32 || visitedNodes >= MAX_WALK_NODES || node === null || node === undefined) return;
+		visitedNodes++;
 
 		if (typeof node === "string") {
 			if (isMediaString(node)) {

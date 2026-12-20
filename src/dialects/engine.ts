@@ -1,6 +1,7 @@
 import { canonicalizeText } from "../core/canonicalize.ts";
 import { resolveVibeSeed, sha256Hex, type KVLike } from "../core/lsh.ts";
 import {
+	tokenizeWordSpans,
 	vibeBox,
 	vibeChoice,
 	vibeDate,
@@ -11,6 +12,7 @@ import {
 	vibeOrder,
 	vibeScore,
 	vibeTime,
+	type WordTokenSpan,
 } from "../core/prng.ts";
 import { formatProviderResponse } from "./format.ts";
 import type {
@@ -26,10 +28,18 @@ import type {
  *   1. At most 9 KV reads + 9 KV writes per request even for 100-question batches.
  *   2. Adding, removing, or reordering sibling questions never changes an existing answer.
  */
-function buildQuestionSalt(q: NormalizedQuestion): string {
-	const instrCanon = canonicalizeText(q.instructions || q.id).canonical;
+function buildQuestionSalt(q: NormalizedQuestion, canonCache: Map<string, string>): string {
+	const cachedCanon = (s: string): string => {
+		let hit = canonCache.get(s);
+		if (hit === undefined) {
+			hit = canonicalizeText(s).canonical;
+			canonCache.set(s, hit);
+		}
+		return hit;
+	};
+	const instrCanon = cachedCanon(q.instructions || q.id);
 	const optionKeys = q.options ? q.options.map((o) => o.key).sort() : [];
-	const levelKeys = q.levels ? q.levels.map((l) => canonicalizeText(l).canonical) : [];
+	const levelKeys = q.levels ? q.levels.map((l) => cachedCanon(l)) : [];
 	return JSON.stringify([q.type, instrCanon, optionKeys, levelKeys]);
 }
 
@@ -41,9 +51,19 @@ export async function runVibesEngine(
 	// Resolve the shared state/input centroid ONCE per request (prevents KV subrequest explosion)
 	const stateResolved = await resolveVibeSeed(req.canonicalSource, "state", kv, waitUntil);
 
+	// Lazily pre-tokenize rawText once per request if any locate/text question is present
+	let wordSpans: WordTokenSpan[] | undefined;
+	const getWordSpans = (): WordTokenSpan[] => {
+		if (wordSpans === undefined) {
+			wordSpans = tokenizeWordSpans(req.rawText);
+		}
+		return wordSpans;
+	};
+	const canonCache = new Map<string, string>();
+
 	const computedAnswers: ComputedAnswer[] = await Promise.all(
 		req.questions.map(async (q) => {
-			const questionSalt = buildQuestionSalt(q);
+			const questionSalt = buildQuestionSalt(q, canonCache);
 			const seed = await sha256Hex(`${stateResolved.seed}::${questionSalt}`);
 			const { tier, jaccard, canonical } = stateResolved;
 
@@ -104,7 +124,7 @@ export async function runVibesEngine(
 					return { ...base, score, confidence, probabilities, levels };
 				}
 				case "locate": {
-					const spans = vibeLocate(seed, req.rawText);
+					const spans = vibeLocate(seed, req.rawText, getWordSpans());
 					return { ...base, spans };
 				}
 				case "box": {
@@ -117,7 +137,7 @@ export async function runVibesEngine(
 					return { ...base, boxes: [b1, b2] };
 				}
 				case "text": {
-					const spans = vibeLocate(seed, req.rawText);
+					const spans = vibeLocate(seed, req.rawText, getWordSpans());
 					const text = spans[0]?.text ?? canonical.split(" ").slice(0, 3).join(" ");
 					return { ...base, text, confidence: spans[0]?.score ?? 0.85 };
 				}

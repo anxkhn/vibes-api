@@ -143,7 +143,7 @@ export function vibeChoice(
 	const weights = logits.map((l) => Math.exp(l - maxLogit));
 	const probs = normalizeProbabilities(weights);
 
-	const probabilities: Record<string, number> = {};
+	const probabilities: Record<string, number> = Object.create(null);
 	let bestIdx = 0;
 	for (let i = 0; i < optionKeys.length; i++) {
 		probabilities[optionKeys[i]!] = probs[i]!;
@@ -164,7 +164,7 @@ export function vibeMultiChoice(
 	seedHex: string,
 	optionKeys: readonly string[],
 ): { choices: string[]; confidence: number; probabilities: Record<string, number> } {
-	const probabilities: Record<string, number> = {};
+	const probabilities: Record<string, number> = Object.create(null);
 	const choices: string[] = [];
 	let certSum = 0;
 
@@ -199,7 +199,7 @@ export function vibeScore(
 	}
 	const probs = normalizeProbabilities(weights);
 
-	const probabilities: Record<string, number> = {};
+	const probabilities: Record<string, number> = Object.create(null);
 	let expected = 0;
 	let maxProb = 0;
 	for (let i = 0; i < n; i++) {
@@ -223,16 +223,43 @@ export interface LocateSpan {
 	score: number;
 }
 
+export interface WordTokenSpan {
+	start: number;
+	end: number;
+}
+
+/**
+ * Single-pass ASCII/Unicode whitespace scanner returning word byte/char offsets
+ * without allocating RegExpMatchArray objects. Reusable across batched locate/text questions.
+ */
+export function tokenizeWordSpans(rawText: string): WordTokenSpan[] {
+	const spans: WordTokenSpan[] = [];
+	const len = rawText.length;
+	let i = 0;
+	while (i < len) {
+		while (i < len && rawText.charCodeAt(i) <= 32) i++;
+		if (i >= len) break;
+		const start = i;
+		while (i < len && rawText.charCodeAt(i) > 32) i++;
+		spans.push({ start, end: i });
+	}
+	return spans;
+}
+
 /**
  * Deterministically picks 1-2 real word-aligned substring spans from `rawText` (for Perplexity `locate` / Liquid `spans`).
  */
-export function vibeLocate(seedHex: string, rawText: string): LocateSpan[] {
-	if (!rawText || !rawText.trim()) return [];
+export function vibeLocate(
+	seedHex: string,
+	rawText: string,
+	preTokenizedWords?: readonly WordTokenSpan[],
+): LocateSpan[] {
+	if (!rawText) return [];
 
-	const rng = createRng(seedHex, "locate");
-	const wordMatches = Array.from(rawText.matchAll(/\S+/g));
+	const wordMatches = preTokenizedWords ?? tokenizeWordSpans(rawText);
 	if (wordMatches.length === 0) return [];
 
+	const rng = createRng(seedHex, "locate");
 	const spanCount = wordMatches.length >= 10 && rng.next() > 0.65 ? 2 : 1;
 	const spans: LocateSpan[] = [];
 
@@ -240,10 +267,8 @@ export function vibeLocate(seedHex: string, rawText: string): LocateSpan[] {
 		const maxStart = Math.max(0, wordMatches.length - 1);
 		const startIdx = rng.int(0, maxStart);
 		const lenWords = rng.int(1, Math.min(6, wordMatches.length - startIdx));
-		const startMatch = wordMatches[startIdx]!;
-		const endMatch = wordMatches[startIdx + lenWords - 1]!;
-		const start = startMatch.index ?? 0;
-		const end = (endMatch.index ?? start) + endMatch[0]!.length;
+		const start = wordMatches[startIdx]!.start;
+		const end = wordMatches[startIdx + lenWords - 1]!.end;
 		const spanText = rawText.slice(start, end);
 		if (!spans.some((x) => x.start === start && x.end === end)) {
 			spans.push({

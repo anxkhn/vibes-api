@@ -6,6 +6,36 @@ const ROWS_PER_BAND = 2; // 8 * 2 = 16: P(hit at J=0.80) = 99.97%, P(hit at J=0.
 const JACCARD_THRESHOLD = 0.55;
 const MAX_BUCKET_ENTRIES = 4;
 const KV_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+const MAX_ISOLATE_CACHE_ENTRIES = 512;
+
+// Per-KV-binding bounded LRU cache inside warm isolates to skip repeat exact KV reads
+const isolateExactCache = new WeakMap<KVLike, Map<string, string>>();
+
+function getCachedExact(kv: KVLike, key: string): string | undefined {
+	const cache = isolateExactCache.get(kv);
+	if (!cache) return undefined;
+	const hit = cache.get(key);
+	if (hit !== undefined) {
+		cache.delete(key);
+		cache.set(key, hit);
+	}
+	return hit;
+}
+
+function setCachedExact(kv: KVLike, key: string, seed: string): void {
+	let cache = isolateExactCache.get(kv);
+	if (!cache) {
+		cache = new Map();
+		isolateExactCache.set(kv, cache);
+	}
+	if (cache.has(key)) {
+		cache.delete(key);
+	} else if (cache.size >= MAX_ISOLATE_CACHE_ENTRIES) {
+		const oldestKey = cache.keys().next().value;
+		if (oldestKey !== undefined) cache.delete(oldestKey);
+	}
+	cache.set(key, seed);
+}
 
 // Deterministic pairwise-independent hash coefficients (odd multipliers + offsets)
 const HASH_A: readonly number[] = [
@@ -150,9 +180,23 @@ export async function resolveVibeSeed(
 	const exactKey = `v1:e:${scopeHash}:${canonicalKey.slice(0, 32)}`;
 
 	try {
+		// Stage 0: Warm isolate LRU cache hit (zero KV reads)
+		const memSeed = getCachedExact(kv, exactKey);
+		if (memSeed) {
+			return {
+				seed: memSeed,
+				tier: "exact",
+				jaccard: 1,
+				canonical: canon.canonical,
+				tokens: canon.tokens,
+				negationSignature: canon.negationSignature,
+			};
+		}
+
 		// Stage 1: Exact canonical KV lookup
 		const exactSeed = await kv.get(exactKey, "text");
 		if (exactSeed) {
+			setCachedExact(kv, exactKey, exactSeed);
 			return {
 				seed: exactSeed,
 				tier: "exact",
@@ -186,7 +230,15 @@ export async function resolveVibeSeed(
 			for (const res of bucketResults) {
 				if (!res.ok || !Array.isArray(res.data)) continue;
 				for (const record of res.data) {
-					if (!record || typeof record.s !== "string" || seenSeeds.has(record.s)) continue;
+					if (
+						!record ||
+						typeof record.s !== "string" ||
+						typeof record.n !== "string" ||
+						!Array.isArray(record.f) ||
+						seenSeeds.has(record.s)
+					) {
+						continue;
+					}
 					seenSeeds.add(record.s);
 
 					// Strict negation polarity guard: "urgent" and "not urgent" never merge
@@ -201,6 +253,7 @@ export async function resolveVibeSeed(
 			}
 
 			if (bestCandidate) {
+				setCachedExact(kv, exactKey, bestCandidate.s);
 				// Cache exact alias -> immutable centroid seed (do NOT index alias into LSH bands)
 				const cacheWrite = kv
 					.put(exactKey, bestCandidate.s, { expirationTtl: KV_TTL_SECONDS })
@@ -247,6 +300,7 @@ export async function resolveVibeSeed(
 			else await writeExact;
 		}
 
+		setCachedExact(kv, exactKey, canonicalKey);
 		return {
 			seed: canonicalKey,
 			tier: "new",

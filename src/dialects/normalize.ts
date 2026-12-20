@@ -17,6 +17,8 @@ export class RequestValidationError extends Error {
 }
 
 const MAX_QUESTIONS = 100;
+const MAX_OPTIONS = 256;
+const MAX_LEVELS = 100;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
 	return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -95,6 +97,11 @@ function parseArrayQuestions(questions: unknown[]): NormalizedQuestion[] {
 					pushOption(k, typeof v === "string" ? v : undefined);
 				}
 			}
+			if (options.length > MAX_OPTIONS) {
+				throw new RequestValidationError(
+					`Too many choice options: max ${MAX_OPTIONS} per question`,
+				);
+			}
 			if (options.length === 0) {
 				pushOption("yes");
 				pushOption("no");
@@ -113,6 +120,9 @@ function parseArrayQuestions(questions: unknown[]): NormalizedQuestion[] {
 				}
 			} else if (Array.isArray(item.criteria)) {
 				for (const c of item.criteria) levels.push(String(c));
+			}
+			if (levels.length > MAX_LEVELS) {
+				throw new RequestValidationError(`Too many score levels: max ${MAX_LEVELS} per question`);
 			}
 			normalized.levels = levels.length >= 2 ? levels : ["Low", "Medium", "High"];
 		}
@@ -181,6 +191,11 @@ function parseMapQuestions(questions: Record<string, unknown>): NormalizedQuesti
 					}
 				}
 			}
+			if (options.length > MAX_OPTIONS) {
+				throw new RequestValidationError(
+					`Too many choice options: max ${MAX_OPTIONS} per question`,
+				);
+			}
 			if (options.length === 0) {
 				options.push({ key: "yes", rawValue: "yes" }, { key: "no", rawValue: "no" });
 			}
@@ -198,6 +213,9 @@ function parseMapQuestions(questions: Record<string, unknown>): NormalizedQuesti
 					if (typeof lvl === "string") levels.push(lvl);
 					else if (isRecord(lvl) && typeof lvl.label === "string") levels.push(lvl.label);
 				}
+			}
+			if (levels.length > MAX_LEVELS) {
+				throw new RequestValidationError(`Too many score levels: max ${MAX_LEVELS} per question`);
 			}
 			normalized.levels = levels.length >= 2 ? levels : ["Low", "Medium", "High"];
 		}

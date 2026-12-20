@@ -39,7 +39,34 @@ type AppEnv = {
 	Bindings: Env;
 };
 
+const HTML_CSP = [
+	"default-src 'self'",
+	"script-src 'self' 'unsafe-inline' https://labs.anaskhan.me",
+	"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://labs.anaskhan.me",
+	"font-src 'self' https://fonts.gstatic.com",
+	"img-src 'self' data: https://labs.anaskhan.me https://cdn.anaskhan.me",
+	"media-src 'self' https://cdn.anaskhan.me",
+	"connect-src 'self'",
+	"object-src 'none'",
+	"base-uri 'self'",
+	"frame-ancestors 'none'",
+	"form-action 'none'",
+].join("; ");
+
+const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+
 const app = new Hono<AppEnv>();
+
+app.use("*", async (c, next) => {
+	await next();
+	c.header("X-Content-Type-Options", "nosniff");
+	c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+	c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+	c.header("X-Frame-Options", "DENY");
+	c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+	const ct = c.res.headers.get("content-type") ?? "";
+	c.header("Content-Security-Policy", ct.includes("text/html") ? HTML_CSP : API_CSP);
+});
 
 app.use(
 	"*",
@@ -106,13 +133,21 @@ async function readBoundedBytes(req: Request, maxBytes: number): Promise<Uint8Ar
 
 /**
  * Normalizes IPv6 addresses to their /64 prefix so clients cannot bypass rate limits
- * by rotating host identifiers inside the same /64 allocation.
+ * by rotating host identifiers inside the same /64 allocation, while unwrapping
+ * IPv4-mapped IPv6 addresses (::ffff:a.b.c.d) so distinct IPv4 clients do not collide.
  */
 function normalizeClientIp(rawIp: string): string {
-	const ip = rawIp.trim().toLowerCase();
+	let ip = rawIp.trim().toLowerCase();
+	const zoneIdx = ip.indexOf("%");
+	if (zoneIdx !== -1) ip = ip.slice(0, zoneIdx);
 	if (!ip.includes(":")) return ip;
-	// Expand :: shorthand into 8 hextets and keep the first 4 (/64 prefix)
-	const [left, right] = ip.split("::");
+	if (ip.startsWith("::ffff:")) {
+		const mapped = ip.slice(7);
+		if (!mapped.includes(":")) return mapped;
+	}
+	const doubleColonParts = ip.split("::");
+	if (doubleColonParts.length > 2) return ip;
+	const [left, right] = doubleColonParts;
 	const leftParts = left ? left.split(":").filter(Boolean) : [];
 	const rightParts = right ? right.split(":").filter(Boolean) : [];
 	const missing = Math.max(0, 8 - leftParts.length - rightParts.length);
@@ -121,6 +156,18 @@ function normalizeClientIp(rawIp: string): string {
 		.slice(0, 4)
 		.map((h) => h.padStart(4, "0"))
 		.join(":")}::/64`;
+}
+
+/**
+ * Ensures header values stay within printable ASCII (0x20..0x7E) so non-Latin
+ * canonical tokens (CJK, Arabic, Devanagari) never trigger a Fetch ByteString TypeError.
+ */
+function sanitizeHeaderAscii(value: string, maxLen = 128): string {
+	const ascii = value
+		.replace(/[^\x20-\x7E]+/g, " ")
+		.trim()
+		.slice(0, maxLen);
+	return ascii || "unicode";
 }
 
 async function parseRequestBody(c: Context<AppEnv>): Promise<unknown> {
@@ -160,14 +207,23 @@ async function parseRequestBody(c: Context<AppEnv>): Promise<unknown> {
 			throw new RequestValidationError("Multipart 'request' field must be a JSON object");
 		}
 		const record = parsed as Record<string, unknown>;
-		const extraAssets: Record<string, unknown> = {};
+		const extraAssets: Record<string, unknown> = Object.create(null);
 		let partCount = 0;
 		for (const [key, val] of form.entries()) {
 			partCount++;
 			if (partCount > MAX_MULTIPART_PARTS) {
 				throw new RequestValidationError(`Too many multipart parts: max ${MAX_MULTIPART_PARTS}`);
 			}
-			if (key === "request" || key === "payload" || key === "body") continue;
+			if (
+				key === "request" ||
+				key === "payload" ||
+				key === "body" ||
+				key === "__proto__" ||
+				key === "constructor" ||
+				key === "prototype"
+			) {
+				continue;
+			}
 			if (typeof val === "string") {
 				extraAssets[key] = val;
 			} else {
@@ -236,7 +292,7 @@ async function handleDecision(
 		c.header("X-Vibes-Dialect", result.dialect);
 		c.header("X-Vibes-Match", result.primaryTier);
 		c.header("X-Vibes-Seed", result.primarySeed);
-		c.header("X-Vibes-Canonical", result.primaryCanonical.slice(0, 128));
+		c.header("X-Vibes-Canonical", sanitizeHeaderAscii(result.primaryCanonical, 128));
 		c.header("X-Vibes-Jaccard", String(result.primaryJaccard));
 
 		return c.json(result.body, 200);
