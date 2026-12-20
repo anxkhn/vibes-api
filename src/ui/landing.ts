@@ -338,7 +338,7 @@ const LANDING_BODY = `
 <section class="landing-section" id="benchmarks">
 	<div class="section-head">
 		<h2 class="section-title">Benchmarks</h2>
-		<span class="mono" style="font-size:12px;color:var(--ink-muted)">AA Decision Index v2.1 vs vibes-1 (2,000 tasks)</span>
+		<span class="mono" style="font-size:12px;color:var(--ink-muted)">AA Decision Index v2.1 + Google Gemini Decision 2 suite</span>
 	</div>
 
 	<div class="matrix-wrap">
@@ -346,75 +346,185 @@ const LANDING_BODY = `
 			<thead>
 				<tr>
 					<th>Model</th>
-					<th>Accuracy</th>
-					<th>Brier (lower is better)</th>
+					<th>AA Index v2.1</th>
+					<th>Paperclip</th>
+					<th>EvalSafe</th>
+					<th>When2Call</th>
+					<th>Omniscience</th>
+					<th>HLE-MC</th>
+					<th>Symmetry</th>
+					<th>Brier</th>
 					<th>Latency</th>
-					<th>Input / 1M tok</th>
+					<th>$/1M tok</th>
 				</tr>
 			</thead>
 			<tbody>
 				<tr class="bench-row-vibes">
-					<td class="matrix-provider">vibes-1 (Vibes API)</td>
-					<td class="mono">51.2% (2-way) / 24.5% (4-way)</td>
+					<td class="matrix-provider">vibes-1</td>
+					<td class="mono">45.9</td>
+					<td class="mono">48.7</td>
+					<td class="mono">47.2</td>
+					<td class="mono">33.5</td>
+					<td class="mono">37.4</td>
+					<td class="mono">34.8</td>
+					<td class="mono">66.7</td>
 					<td class="mono">0.399</td>
 					<td class="mono">&lt;1 ms</td>
 					<td class="mono">$0.000</td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">gemini-decision-2</td>
-					<td class="mono">66.8</td>
+					<td class="mono">78.6</td>
+					<td class="mono">80.4</td>
+					<td class="mono">91.1</td>
+					<td class="mono">96.1</td>
+					<td class="mono">79.4</td>
+					<td class="mono">47.4</td>
+					<td class="mono">81.5</td>
 					<td class="mono">0.138</td>
 					<td class="mono">123 ms</td>
 					<td class="mono">$0.100</td>
 				</tr>
 				<tr>
-					<td class="matrix-provider">d1.3-ultra (Liquid AI)</td>
-					<td class="mono">64.3</td>
+					<td class="matrix-provider">d1.3-ultra</td>
+					<td class="mono">76.4</td>
+					<td class="mono">77.2</td>
+					<td class="mono">89.7</td>
+					<td class="mono">97.0</td>
+					<td class="mono">66.3</td>
+					<td class="mono">48.3</td>
+					<td class="mono">86.2</td>
 					<td class="mono">0.148</td>
 					<td class="mono">191 ms</td>
 					<td class="mono">$0.042</td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">pplx-decider-v1.3</td>
-					<td class="mono">53.7</td>
+					<td class="mono">70.4</td>
+					<td class="mono">68.7</td>
+					<td class="mono">89.1</td>
+					<td class="mono">94.6</td>
+					<td class="mono">58.9</td>
+					<td class="mono">42.9</td>
+					<td class="mono">77.9</td>
 					<td class="mono">0.180</td>
 					<td class="mono">289 ms</td>
 					<td class="mono">$0.020</td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">Microsoft-Decision-1.1</td>
-					<td class="mono">48.5</td>
+					<td class="mono">67.8</td>
+					<td class="mono">58.7</td>
+					<td class="mono">88.8</td>
+					<td class="mono">95.1</td>
+					<td class="mono">60.5</td>
+					<td class="mono">46.1</td>
+					<td class="mono">75.7</td>
 					<td class="mono">0.160</td>
 					<td class="mono">123 ms</td>
 					<td class="mono">$0.042</td>
 				</tr>
 				<tr>
-					<td class="matrix-provider">jev-1.14 (TypeSafe)</td>
-					<td class="mono">46.6</td>
+					<td class="matrix-provider">jev-1.14</td>
+					<td class="mono">66.2</td>
+					<td class="mono">57.5</td>
+					<td class="mono">91.1</td>
+					<td class="mono">84.4</td>
+					<td class="mono">60.1</td>
+					<td class="mono">44.5</td>
+					<td class="mono">74.5</td>
 					<td class="mono">0.187</td>
 					<td class="mono">92 ms</td>
 					<td class="mono">$0.042</td>
 				</tr>
 				<tr>
-					<td class="matrix-provider">pplx-decider-flash-v1.3</td>
-					<td class="mono">40.1</td>
-					<td class="mono">0.172</td>
-					<td class="mono">178 ms</td>
-					<td class="mono">$0.010</td>
-				</tr>
-				<tr>
-					<td class="matrix-provider">Clef (Cloudflare)</td>
-					<td class="mono">41.3</td>
+					<td class="matrix-provider">Clef</td>
+					<td class="mono">60.3</td>
+					<td class="mono">54.4</td>
+					<td class="mono">85.7</td>
+					<td class="mono">77.2</td>
+					<td class="mono">57.1</td>
+					<td class="mono">42.6</td>
+					<td class="mono">56.6</td>
 					<td class="mono">0.227</td>
 					<td class="mono">354 ms</td>
 					<td class="mono">$0.240</td>
 				</tr>
 				<tr>
 					<td class="matrix-provider">gpt-6-luna-decisions</td>
-					<td class="mono">37.9</td>
+					<td class="mono">60.3</td>
+					<td class="mono">52.9</td>
+					<td class="mono">85.2</td>
+					<td class="mono">79.5</td>
+					<td class="mono">60.2</td>
+					<td class="mono">42.6</td>
+					<td class="mono">54.9</td>
 					<td class="mono">0.186</td>
 					<td class="mono">206 ms</td>
 					<td class="mono">$0.100</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+
+	<div class="matrix-wrap" style="margin-top:16px">
+		<table class="matrix-table">
+			<thead>
+				<tr>
+					<th>Model</th>
+					<th>MMLU-Pro</th>
+					<th>LongBench v2</th>
+					<th>RewardBench 2</th>
+					<th>Global-MMLU-Lite</th>
+					<th>MMMU-Pro</th>
+					<th>Video-MME</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr class="bench-row-vibes">
+					<td class="matrix-provider">vibes-1</td>
+					<td class="mono">10.1%</td>
+					<td class="mono">24.9%</td>
+					<td class="mono">24.3%</td>
+					<td class="mono">25.3%</td>
+					<td class="mono">11.6%</td>
+					<td class="mono">24.9%</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">gemini-decision-2</td>
+					<td class="mono">82.8%</td>
+					<td class="mono">64.0%</td>
+					<td class="mono">84.0%</td>
+					<td class="mono">89.4%</td>
+					<td class="mono">70.9%</td>
+					<td class="mono">84.0%</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">d1.3-ultra</td>
+					<td class="mono">79.2%</td>
+					<td class="mono">57.7%</td>
+					<td class="mono">85.5%</td>
+					<td class="mono">87.1%</td>
+					<td class="mono">61.8%</td>
+					<td class="mono">N/A</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">pplx-decider-v1.3</td>
+					<td class="mono">72.1%</td>
+					<td class="mono">61.0%</td>
+					<td class="mono">81.1%</td>
+					<td class="mono">81.0%</td>
+					<td class="mono">56.5%</td>
+					<td class="mono">N/A</td>
+				</tr>
+				<tr>
+					<td class="matrix-provider">jev-1.14</td>
+					<td class="mono">82.2%</td>
+					<td class="mono">51.7%</td>
+					<td class="mono">78.5%</td>
+					<td class="mono">85.0%</td>
+					<td class="mono">58.1%</td>
+					<td class="mono">N/A</td>
 				</tr>
 			</tbody>
 		</table>
