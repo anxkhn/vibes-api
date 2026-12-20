@@ -1,6 +1,10 @@
-# vibes.api
+# Vibes API
 
-A drop-in replacement for every 2026 Decisions API, powered purely by vibes.
+Deterministic yet random drop-in replacement for every 2026 Decisions API, powered purely by vibes.
+
+- Live API & Playground: https://vibes.anaskhan.me
+- Labs Showcase & Launch Film: https://labs.anaskhan.me/vibes/
+- Launch Video (1080p MP4): https://cdn.anaskhan.me/vibes/debut.mp4
 
 Swap the base URL in your TypeSafe Jev, OpenAI, Google Gemini, Perplexity, OpenRouter, Microsoft Foundry, Cloudflare Clef, Liquid AI, or Vercel AI Gateway client to `https://vibes.anaskhan.me`. No login, no API key required, no LLM weights, and zero inference bills.
 
