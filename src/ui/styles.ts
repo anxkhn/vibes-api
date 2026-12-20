@@ -1506,6 +1506,20 @@ a {
 	}
 }
 
+/* Launch Film */
+.film-frame {
+	border: 1px solid var(--line);
+	background: var(--cobalt-code);
+	--vevo-accent: var(--cobalt);
+	--vevo-radius: 0px;
+}
+
+.film-frame video {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
 /* About Band */
 .about-band {
 	background: var(--surface);
@@ -1699,6 +1713,19 @@ export function renderPage(opts: PageOptions): string {
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://labs.anaskhan.me/vevo.css" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="${opts.title}" />
+<meta property="og:description" content="${opts.description}" />
+<meta property="og:url" content="https://vibes.anaskhan.me/" />
+<meta property="og:image" content="https://labs.anaskhan.me/debut/gallery/posters/vibes-v4.jpg" />
+<meta property="og:video" content="https://cdn.anaskhan.me/vibes/debut.mp4?v=4" />
+<meta property="og:video:secure_url" content="https://cdn.anaskhan.me/vibes/debut.mp4?v=4" />
+<meta property="og:video:type" content="video/mp4" />
+<meta property="og:video:width" content="1920" />
+<meta property="og:video:height" content="1080" />
+<meta name="twitter:card" content="summary_large_image" />
+<script src="https://labs.anaskhan.me/vevo.js" defer></script>
 <style>${SHARED_CSS}</style>
 </head>
 <body>

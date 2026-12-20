@@ -612,6 +612,29 @@ const LANDING_BODY = `
 </section>
 
 <main>
+	<section class="wrap" id="film">
+		<div class="section-head">
+			<div>
+				<h2 class="section-title">Launch film</h2>
+				<p class="section-sub">Fifty seconds on skipping pre-training, post-training, and the research paper.</p>
+			</div>
+			<a class="btn-secondary mono" href="https://labs.anaskhan.me/debut/gallery/" target="_blank" rel="noreferrer">All 4 cuts</a>
+		</div>
+		<div class="film-frame">
+			<video
+				data-vevo
+				controls
+				playsinline
+				preload="metadata"
+				poster="https://labs.anaskhan.me/debut/gallery/posters/vibes-v4.jpg"
+				data-title="Vibes API launch film"
+				data-id="vibes-debut"
+			>
+				<source src="https://cdn.anaskhan.me/vibes/debut.mp4?v=4" type="video/mp4" />
+			</video>
+		</div>
+	</section>
+
 	<section class="wrap" id="sdk">
 		<div class="section-head">
 			<div>
