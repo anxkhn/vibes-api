@@ -5,9 +5,17 @@ export default defineConfig({
 	worker: {
 		name: "vibes-api",
 		compatibilityDate: "2026-12-07",
+		domains: ["vibes.anaskhan.me"],
 		entrypoint,
 		env: {
-			WORLD: bindings.text("World"),
+			VIBES_KV: bindings.kv(),
+			VIBES_RATE_LIMIT: bindings.rateLimit({
+				namespace: "1001",
+				simple: {
+					limit: 120,
+					period: 60,
+				},
+			}),
 		},
 	},
 });
