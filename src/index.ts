@@ -4,7 +4,8 @@ import { fnv1a64BytesHex } from "./core/canonicalize.ts";
 import { runVibesEngine } from "./dialects/engine.ts";
 import { detectAndNormalizeRequest, RequestValidationError } from "./dialects/normalize.ts";
 import type { DialectName } from "./dialects/types.ts";
-import { PLAYGROUND_HTML } from "./playground.ts";
+import { LANDING_HTML } from "./ui/landing.ts";
+import { PLAYGROUND_HTML } from "./ui/playground.ts";
 
 const MAX_BODY_BYTES = 256 * 1024; // 256 KB cap to prevent abuse
 const MAX_MULTIPART_PARTS = 16;
@@ -264,8 +265,10 @@ async function handleDecision(
 	}
 }
 
-// Playground, health, robots.txt, and model discovery
-app.get("/", (c) => c.html(PLAYGROUND_HTML));
+// Landing page, playground, health, robots.txt, and model discovery
+app.get("/", (c) => c.html(LANDING_HTML));
+app.get("/playground", (c) => c.html(PLAYGROUND_HTML));
+app.get("/app", (c) => c.html(PLAYGROUND_HTML));
 app.get("/health", (c) => c.json({ status: "ok", service: "vibes-api", vibes: "immaculate" }));
 app.get("/robots.txt", (c) =>
 	c.text("User-agent: *\nAllow: /\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\n"),

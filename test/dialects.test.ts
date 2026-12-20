@@ -334,10 +334,23 @@ describe("Determinism, perturbation resistance, and per-question independence", 
 });
 
 describe("Abuse protection, health, robots.txt, and playground", () => {
-	it("serves playground HTML at /, health at /health, models at /v1/models, and crawler-friendly /robots.txt", async () => {
+	it("serves landing page at /, playground at /playground and /app, health at /health, models at /v1/models, and crawler-friendly /robots.txt", async () => {
 		const home = await exports.default.fetch("https://vibes.anaskhan.me/");
 		expect(home.status).toBe(200);
-		expect(await home.text()).toContain("Vibe Stability Tester");
+		const homeHtml = await home.text();
+		expect(homeHtml).toContain("Decisions API, powered purely by vibes.");
+		expect(homeHtml).toContain("Drop-in SDK switcher");
+		expect(homeHtml).toContain("/playground");
+
+		const playground = await exports.default.fetch("https://vibes.anaskhan.me/playground");
+		expect(playground.status).toBe(200);
+		const playgroundHtml = await playground.text();
+		expect(playgroundHtml).toContain("Vibes Workbench");
+		expect(playgroundHtml).toContain("Stability Diff (A vs B)");
+
+		const appAlias = await exports.default.fetch("https://vibes.anaskhan.me/app");
+		expect(appAlias.status).toBe(200);
+		expect(await appAlias.text()).toContain("Vibes Workbench");
 
 		const health = await exports.default.fetch("https://vibes.anaskhan.me/health");
 		expect(health.status).toBe(200);
