@@ -452,26 +452,26 @@ export function canonicalizeText(input: string): CanonicalResult {
 	// Expand contractions
 	text = text.replace(/\b[a-z]+'[a-z]+\b/g, (match) => CONTRACTIONS[match] ?? match);
 
-	// Normalize numbers, magnitude suffixes, currencies, and percentages (expand k/m before currency!)
-	text = text.replace(/(\d),(\d{3})\b/g, "$1$2");
-	text = text.replace(/(\d+(?:\.\d+)?)k\b/g, (_, n: string) =>
+	// Normalize numbers, magnitude suffixes, currencies, and percentages (bounded digit lengths prevent ReDoS)
+	text = text.replace(/\b(\d{1,3}),(\d{3})\b/g, "$1$2");
+	text = text.replace(/\b(\d{1,12}(?:\.\d{1,4})?)k\b/g, (_, n: string) =>
 		String(Math.round(Number(n) * 1000)),
 	);
-	text = text.replace(/(\d+(?:\.\d+)?)m\b/g, (_, n: string) =>
+	text = text.replace(/\b(\d{1,12}(?:\.\d{1,4})?)m\b/g, (_, n: string) =>
 		String(Math.round(Number(n) * 1_000_000)),
 	);
-	text = text.replace(/\$\s*(\d+(?:\.\d+)?)/g, "$1 usd");
-	text = text.replace(/€\s*(\d+(?:\.\d+)?)/g, "$1 eur");
-	text = text.replace(/£\s*(\d+(?:\.\d+)?)/g, "$1 gbp");
-	text = text.replace(/(\d+(?:\.\d+)?)\s*%/g, "$1 percent");
+	text = text.replace(/\$\s*(\d{1,12}(?:\.\d{1,4})?)/g, "$1 usd");
+	text = text.replace(/€\s*(\d{1,12}(?:\.\d{1,4})?)/g, "$1 eur");
+	text = text.replace(/£\s*(\d{1,12}(?:\.\d{1,4})?)/g, "$1 gbp");
+	text = text.replace(/\b(\d{1,12}(?:\.\d{1,4})?)\s*%/g, "$1 percent");
 
 	// Strip conversational filler phrases
 	for (const re of FILLER_PHRASES) {
 		text = text.replace(re, " ");
 	}
 
-	// Replace non-alphanumeric punctuation with spaces
-	text = text.replace(/[^a-z0-9]+/g, " ").trim();
+	// Preserve Unicode letters and numbers (Latin, CJK, Arabic, Cyrillic, Indic, etc.)
+	text = text.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 	const rawTokens = text ? text.split(/\s+/) : [];
 	const tokenSet = new Set<string>();
@@ -506,16 +506,20 @@ export function canonicalizeText(input: string): CanonicalResult {
 	const canonical = tokens.join(" ");
 	const negationSignature = Array.from(negations).sort().join(",");
 
-	// Build LSH feature set: canonical tokens + character 3-grams (for typo resilience)
-	const featureSet = new Set<string>(tokens);
-	for (const tok of tokens) {
+	// Build LSH feature set with separate caps for tokens (128) and char 3-grams (128)
+	// so long prompts never crowd out typo-resilient character 3-grams.
+	const cappedTokens = tokens.slice(0, 128);
+	const ngramSet = new Set<string>();
+	for (const tok of cappedTokens) {
 		if (tok.length >= 4 && !/^\d+$/.test(tok)) {
 			for (let i = 0; i <= tok.length - 3; i++) {
-				featureSet.add(`~${tok.slice(i, i + 3)}`);
+				ngramSet.add(`~${tok.slice(i, i + 3)}`);
+				if (ngramSet.size >= 128) break;
 			}
 		}
+		if (ngramSet.size >= 128) break;
 	}
-	const features = Array.from(featureSet).sort().slice(0, 256);
+	const features = [...cappedTokens, ...Array.from(ngramSet).sort()];
 
 	return {
 		canonical,
@@ -541,6 +545,19 @@ export function fnv1a64Hex(input: string): string {
 	return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
 }
 
+export function fnv1a64BytesHex(bytes: Uint8Array): string {
+	let h1 = 0x811c9dc5;
+	let h2 = 0x9e3779b9;
+	for (let i = 0; i < bytes.length; i++) {
+		const b = bytes[i]!;
+		h1 ^= b;
+		h1 = Math.imul(h1, 0x01000193);
+		h2 ^= b ^ (i & 0xff);
+		h2 = Math.imul(h2, 0x01000193);
+	}
+	return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
 export interface ExtractedState {
 	canonicalSource: string;
 	rawText: string;
@@ -549,7 +566,12 @@ export interface ExtractedState {
 }
 
 function isMediaString(s: string): boolean {
-	return s.startsWith("data:") || (s.length > 256 && /^[A-Za-z0-9+/=\s]+$/.test(s.slice(0, 128)));
+	if (s.startsWith("data:")) return true;
+	// Only treat raw base64 blobs as media if they have no whitespace and strictly valid base64 chars
+	if (s.length >= 256 && !/\s/.test(s) && /^[A-Za-z0-9+/]+=*$/.test(s.slice(0, 128))) {
+		return true;
+	}
+	return false;
 }
 
 /**
@@ -671,7 +693,7 @@ export function extractStateContent(
 	const totalTokens = Object.values(modalities).reduce((a, b) => a + b, 0) || 1;
 	return {
 		canonicalSource: canonicalParts.join(" "),
-		rawText: rawParts.join("\n").trim(),
+		rawText: rawParts.join("\n"),
 		estimatedTokens: totalTokens,
 		modalities: Object.keys(modalities).length > 0 ? modalities : { text: 1 },
 	};

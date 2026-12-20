@@ -43,9 +43,24 @@ describe("canonicalizeText", () => {
 		expect(stemWord("invoices")).toBe("invoice");
 		expect(stemWord("not")).toBe("not");
 	});
+
+	it("preserves non-Latin Unicode scripts so CJK/Arabic prompts stay distinct", () => {
+		const zh = canonicalizeText("请帮我退款重复扣款");
+		const ar = canonicalizeText("أريد استرداد المبلغ المكرر");
+		expect(zh.canonical.length).toBeGreaterThan(0);
+		expect(ar.canonical.length).toBeGreaterThan(0);
+		expect(zh.canonical).not.toBe(ar.canonical);
+	});
 });
 
 describe("extractStateContent", () => {
+	it("does not misclassify long plain English text as an image", () => {
+		const longText = "This is a long plain English paragraph about billing invoices ".repeat(10);
+		const res = extractStateContent(longText);
+		expect(res.rawText).toBe(longText);
+		expect(res.modalities.image).toBeUndefined();
+		expect(res.modalities.text).toBeGreaterThan(50);
+	});
 	it("canonicalizes JSON objects regardless of key order", () => {
 		const a = extractStateContent({ plan: "pro", ticket: "Double charge" });
 		const b = extractStateContent({ ticket: "Double charge", plan: "pro" });

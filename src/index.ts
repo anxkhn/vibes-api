@@ -1,11 +1,13 @@
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
+import { fnv1a64BytesHex } from "./core/canonicalize.ts";
 import { runVibesEngine } from "./dialects/engine.ts";
 import { detectAndNormalizeRequest, RequestValidationError } from "./dialects/normalize.ts";
 import type { DialectName } from "./dialects/types.ts";
 import { PLAYGROUND_HTML } from "./playground.ts";
 
 const MAX_BODY_BYTES = 256 * 1024; // 256 KB cap to prevent abuse
+const MAX_MULTIPART_PARTS = 16;
 
 const MODELS_CATALOG = [
 	{ id: "vibes-1", provider: "vibes", output_modalities: ["decisions"] },
@@ -67,57 +69,121 @@ app.use(
 	}),
 );
 
+/**
+ * Streams a request body up to `maxBytes` so chunked/HTTP2 uploads without Content-Length
+ * cannot buffer unbounded memory in the Worker before rejection.
+ */
+async function readBoundedBytes(req: Request, maxBytes: number): Promise<Uint8Array> {
+	const body = req.body;
+	if (!body) return new Uint8Array(0);
+	const reader = body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			total += value.byteLength;
+			if (total > maxBytes) {
+				await reader.cancel().catch(() => {});
+				throw new RequestValidationError(`Payload exceeds ${maxBytes} byte limit`, 413);
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const out = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		out.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return out;
+}
+
+/**
+ * Normalizes IPv6 addresses to their /64 prefix so clients cannot bypass rate limits
+ * by rotating host identifiers inside the same /64 allocation.
+ */
+function normalizeClientIp(rawIp: string): string {
+	const ip = rawIp.trim().toLowerCase();
+	if (!ip.includes(":")) return ip;
+	// Expand :: shorthand into 8 hextets and keep the first 4 (/64 prefix)
+	const [left, right] = ip.split("::");
+	const leftParts = left ? left.split(":").filter(Boolean) : [];
+	const rightParts = right ? right.split(":").filter(Boolean) : [];
+	const missing = Math.max(0, 8 - leftParts.length - rightParts.length);
+	const full = [...leftParts, ...Array<string>(missing).fill("0"), ...rightParts].slice(0, 8);
+	return `${full
+		.slice(0, 4)
+		.map((h) => h.padStart(4, "0"))
+		.join(":")}::/64`;
+}
+
 async function parseRequestBody(c: Context<AppEnv>): Promise<unknown> {
 	const contentLength = Number(c.req.header("content-length") ?? "0");
 	if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
 		throw new RequestValidationError(`Payload exceeds ${MAX_BODY_BYTES} byte limit`, 413);
 	}
 
-	const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+	const boundedBytes = await readBoundedBytes(c.req.raw, MAX_BODY_BYTES);
+	const contentType = c.req.header("content-type") ?? "";
 
 	// Support TypeSafe multipart/form-data uploads (request JSON part + binary asset parts)
-	if (contentType.includes("multipart/form-data")) {
-		const form = await c.req.formData();
+	if (contentType.toLowerCase().includes("multipart/form-data")) {
+		let form: FormData;
+		try {
+			const boundedReq = new Request(c.req.url, {
+				method: "POST",
+				headers: { "Content-Type": contentType },
+				body: boundedBytes,
+			});
+			form = await boundedReq.formData();
+		} catch {
+			throw new RequestValidationError("Invalid multipart/form-data request body");
+		}
+
 		const reqPart = form.get("request") ?? form.get("payload") ?? form.get("body");
 		if (typeof reqPart !== "string") {
 			throw new RequestValidationError("Multipart request must include a JSON 'request' field");
 		}
-		if (reqPart.length > MAX_BODY_BYTES) {
-			throw new RequestValidationError(`Payload exceeds ${MAX_BODY_BYTES} byte limit`, 413);
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(reqPart);
+		} catch {
+			throw new RequestValidationError("Invalid JSON in multipart 'request' field");
 		}
-		const parsed = JSON.parse(reqPart) as Record<string, unknown>;
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+			throw new RequestValidationError("Multipart 'request' field must be a JSON object");
+		}
+		const record = parsed as Record<string, unknown>;
 		const extraAssets: Record<string, unknown> = {};
+		let partCount = 0;
 		for (const [key, val] of form.entries()) {
+			partCount++;
+			if (partCount > MAX_MULTIPART_PARTS) {
+				throw new RequestValidationError(`Too many multipart parts: max ${MAX_MULTIPART_PARTS}`);
+			}
 			if (key === "request" || key === "payload" || key === "body") continue;
 			if (typeof val === "string") {
 				extraAssets[key] = val;
 			} else {
-				const buf = await val.arrayBuffer();
-				if (buf.byteLength > MAX_BODY_BYTES) {
-					throw new RequestValidationError(
-						`Attachment '${key}' exceeds ${MAX_BODY_BYTES} byte limit`,
-						413,
-					);
-				}
-				const bytes = new Uint8Array(buf);
-				let binary = "";
-				for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
-				extraAssets[key] = { type: "image", data_base64: btoa(binary) };
+				const buf = new Uint8Array(await val.arrayBuffer());
+				extraAssets[key] = { type: "image", data: `bin_${fnv1a64BytesHex(buf)}` };
 			}
 		}
 		if (Object.keys(extraAssets).length > 0) {
-			parsed.assets = {
-				...(typeof parsed.assets === "object" && parsed.assets !== null ? parsed.assets : {}),
+			record.assets = {
+				...(typeof record.assets === "object" && record.assets !== null ? record.assets : {}),
 				...extraAssets,
 			};
 		}
-		return parsed;
+		return record;
 	}
 
-	const rawText = await c.req.text();
-	if (new TextEncoder().encode(rawText).byteLength > MAX_BODY_BYTES) {
-		throw new RequestValidationError(`Payload exceeds ${MAX_BODY_BYTES} byte limit`, 413);
-	}
+	const rawText = new TextDecoder().decode(boundedBytes);
 	if (!rawText.trim()) {
 		throw new RequestValidationError("Empty request body");
 	}
@@ -136,11 +202,8 @@ async function handleDecision(
 	// Per-IP abuse protection via Cloudflare Rate Limiting binding
 	const rateLimiter = c.env?.VIBES_RATE_LIMIT;
 	if (rateLimiter && typeof rateLimiter.limit === "function") {
-		const ip =
-			c.req.header("cf-connecting-ip") ??
-			c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
-			"local";
-		const { success } = await rateLimiter.limit({ key: `ip:${ip}` });
+		const rawIp = c.req.header("cf-connecting-ip") ?? "local";
+		const { success } = await rateLimiter.limit({ key: `ip:${normalizeClientIp(rawIp)}` });
 		if (!success) {
 			c.header("Retry-After", "60");
 			return c.json(
@@ -193,7 +256,7 @@ async function handleDecision(
 			{
 				error: {
 					type: "internal_error",
-					message: err instanceof Error ? err.message : "Unexpected error",
+					message: "Internal server error",
 				},
 			},
 			500,

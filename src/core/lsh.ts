@@ -1,8 +1,8 @@
 import { canonicalizeText, type CanonicalResult } from "./canonicalize.ts";
 
-const NUM_HASHES = 32;
-const NUM_BANDS = 16;
-const ROWS_PER_BAND = 2; // 16 * 2 = 32
+const NUM_HASHES = 16;
+const NUM_BANDS = 8;
+const ROWS_PER_BAND = 2; // 8 * 2 = 16: P(hit at J=0.80) = 99.97%, P(hit at J=0.60) = 97.2%, max 9 KV ops/req
 const JACCARD_THRESHOLD = 0.55;
 const MAX_BUCKET_ENTRIES = 4;
 const KV_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -168,17 +168,24 @@ export async function resolveVibeSeed(
 		const bandKeys = computeBandKeys(sig, `v1:${scopeHash}`);
 
 		if (canon.features.length >= 2) {
-			const buckets = await Promise.all(
-				bandKeys.map((k) => kv.get<CentroidRecord[]>(k, "json").catch(() => null)),
+			const bucketResults = await Promise.all(
+				bandKeys.map(async (k) => {
+					try {
+						const data = await kv.get<CentroidRecord[]>(k, "json");
+						return { ok: true as const, data };
+					} catch {
+						return { ok: false as const, data: null };
+					}
+				}),
 			);
 
 			const seenSeeds = new Set<string>();
 			let bestCandidate: CentroidRecord | null = null;
 			let bestJaccard = 0;
 
-			for (const bucket of buckets) {
-				if (!Array.isArray(bucket)) continue;
-				for (const record of bucket) {
+			for (const res of bucketResults) {
+				if (!res.ok || !Array.isArray(res.data)) continue;
+				for (const record of res.data) {
 					if (!record || typeof record.s !== "string" || seenSeeds.has(record.s)) continue;
 					seenSeeds.add(record.s);
 
@@ -211,7 +218,7 @@ export async function resolveVibeSeed(
 				};
 			}
 
-			// New centroid: persist exact key and append centroid to all 16 band buckets
+			// New centroid: persist exact key and append centroid only to bands whose reads succeeded
 			const newRecord: CentroidRecord = {
 				s: canonicalKey,
 				n: canon.negationSignature,
@@ -221,7 +228,9 @@ export async function resolveVibeSeed(
 			const persistWork = Promise.all([
 				kv.put(exactKey, canonicalKey, { expirationTtl: KV_TTL_SECONDS }),
 				...bandKeys.map((bandKey, idx) => {
-					const existing = Array.isArray(buckets[idx]) ? buckets[idx]! : [];
+					const res = bucketResults[idx]!;
+					if (!res.ok) return Promise.resolve();
+					const existing = Array.isArray(res.data) ? res.data : [];
 					if (existing.some((r) => r.s === canonicalKey)) return Promise.resolve();
 					const updated = [...existing.slice(-(MAX_BUCKET_ENTRIES - 1)), newRecord];
 					return kv.put(bandKey, JSON.stringify(updated), { expirationTtl: KV_TTL_SECONDS });

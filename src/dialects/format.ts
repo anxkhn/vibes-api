@@ -1,5 +1,19 @@
 import type { ComputedAnswer, NormalizedRequest } from "./types.ts";
 
+function formatOptionProbabilities(ans: ComputedAnswer): Record<string, number> {
+	const out: Record<string, number> = Object.create(null);
+	if (ans.options && ans.options.length > 0) {
+		for (const opt of ans.options) {
+			out[String(opt.rawValue)] = ans.probabilities?.[opt.key] ?? 0;
+		}
+		return out;
+	}
+	for (const [k, v] of Object.entries(ans.probabilities ?? {})) {
+		out[k] = v;
+	}
+	return out;
+}
+
 function formatSystemOneAnswer(
 	ans: ComputedAnswer,
 	includeNoulConfidence: boolean,
@@ -14,14 +28,14 @@ function formatSystemOneAnswer(
 				type: "choice",
 				choice: ans.choice ?? "",
 				confidence: ans.confidence ?? 1,
-				probabilities: ans.probabilities ?? {},
+				probabilities: formatOptionProbabilities(ans),
 			};
 		case "multi_choice":
 			return {
 				type: ans.originalType === "choice" ? "choice" : "multi_choice",
 				choices: ans.choices ?? [],
 				confidence: ans.confidence ?? 1,
-				probabilities: ans.probabilities ?? {},
+				probabilities: formatOptionProbabilities(ans),
 			};
 		case "order":
 			return {
@@ -173,7 +187,7 @@ export function formatProviderResponse(
 
 	// 2. Google Gemini Decisions API
 	if (req.dialect === "gemini") {
-		const answerMap: Record<string, unknown> = {};
+		const answerMap: Record<string, unknown> = Object.create(null);
 		for (const ans of answers) {
 			answerMap[ans.id] = formatSystemOneAnswer(ans, true);
 		}
@@ -193,7 +207,7 @@ export function formatProviderResponse(
 	}
 
 	// 3. System One map format (TypeSafe, OpenRouter, Perplexity, Microsoft, Cloudflare, Liquid, Vibes)
-	const answerMap: Record<string, unknown> = {};
+	const answerMap: Record<string, unknown> = Object.create(null);
 	for (const ans of answers) {
 		answerMap[ans.id] = formatSystemOneAnswer(ans, false);
 	}

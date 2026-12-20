@@ -1,5 +1,5 @@
 import { canonicalizeText } from "../core/canonicalize.ts";
-import { resolveVibeSeed, type KVLike } from "../core/lsh.ts";
+import { resolveVibeSeed, sha256Hex, type KVLike } from "../core/lsh.ts";
 import {
 	vibeBox,
 	vibeChoice,
@@ -21,20 +21,16 @@ import type {
 } from "./types.ts";
 
 /**
- * Computes a stable, order-independent salt for a single question.
- * Seeding per (state, question) ensures adding, removing, or reordering
- * sibling questions in a batch never alters an existing question's vibe.
+ * Computes a collision-free, order-independent salt for a single question.
+ * Seeding per (stateCentroidSeed, questionSalt) guarantees:
+ *   1. At most 9 KV reads + 9 KV writes per request even for 100-question batches.
+ *   2. Adding, removing, or reordering sibling questions never changes an existing answer.
  */
 function buildQuestionSalt(q: NormalizedQuestion): string {
 	const instrCanon = canonicalizeText(q.instructions || q.id).canonical;
-	const optionKeys = q.options
-		? q.options
-				.map((o) => o.key)
-				.sort()
-				.join("|")
-		: "";
-	const levelKeys = q.levels ? q.levels.map((l) => canonicalizeText(l).canonical).join("|") : "";
-	return `${q.type}:${instrCanon}:${optionKeys}:${levelKeys}`;
+	const optionKeys = q.options ? q.options.map((o) => o.key).sort() : [];
+	const levelKeys = q.levels ? q.levels.map((l) => canonicalizeText(l).canonical) : [];
+	return JSON.stringify([q.type, instrCanon, optionKeys, levelKeys]);
 }
 
 export async function runVibesEngine(
@@ -42,11 +38,14 @@ export async function runVibesEngine(
 	kv?: KVLike,
 	waitUntil?: (promise: Promise<unknown>) => void,
 ): Promise<EngineResult> {
+	// Resolve the shared state/input centroid ONCE per request (prevents KV subrequest explosion)
+	const stateResolved = await resolveVibeSeed(req.canonicalSource, "state", kv, waitUntil);
+
 	const computedAnswers: ComputedAnswer[] = await Promise.all(
 		req.questions.map(async (q) => {
 			const questionSalt = buildQuestionSalt(q);
-			const resolved = await resolveVibeSeed(req.canonicalSource, questionSalt, kv, waitUntil);
-			const { seed, tier, jaccard, canonical } = resolved;
+			const seed = await sha256Hex(`${stateResolved.seed}::${questionSalt}`);
+			const { tier, jaccard, canonical } = stateResolved;
 
 			const base: ComputedAnswer = {
 				id: q.id,

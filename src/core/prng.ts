@@ -227,11 +227,10 @@ export interface LocateSpan {
  * Deterministically picks 1-2 real word-aligned substring spans from `rawText` (for Perplexity `locate` / Liquid `spans`).
  */
 export function vibeLocate(seedHex: string, rawText: string): LocateSpan[] {
-	const text = rawText.trim();
-	if (!text) return [];
+	if (!rawText || !rawText.trim()) return [];
 
 	const rng = createRng(seedHex, "locate");
-	const wordMatches = Array.from(text.matchAll(/\S+/g));
+	const wordMatches = Array.from(rawText.matchAll(/\S+/g));
 	if (wordMatches.length === 0) return [];
 
 	const spanCount = wordMatches.length >= 10 && rng.next() > 0.65 ? 2 : 1;
@@ -245,7 +244,7 @@ export function vibeLocate(seedHex: string, rawText: string): LocateSpan[] {
 		const endMatch = wordMatches[startIdx + lenWords - 1]!;
 		const start = startMatch.index ?? 0;
 		const end = (endMatch.index ?? start) + endMatch[0]!.length;
-		const spanText = text.slice(start, end);
+		const spanText = rawText.slice(start, end);
 		if (!spans.some((x) => x.start === start && x.end === end)) {
 			spans.push({
 				text: spanText,

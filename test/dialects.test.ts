@@ -374,5 +374,35 @@ describe("Abuse protection, health, robots.txt, and playground", () => {
 			body: "{not json",
 		});
 		expect(resInvalid.status).toBe(400);
+
+		// OpenAI boolean `true` vs string `"true"` choice values must remain distinct and sum to 1.0
+		const resTyped = await postJson("/v1/decisions", {
+			model: "gpt-6-luna",
+			input: "Check boolean vs string choice values",
+			questions: [
+				{
+					type: "choice",
+					name: "mixed",
+					instructions: "Pick one",
+					choices: [{ value: true }, { value: "true" }],
+				},
+			],
+		});
+		expect(resTyped.status).toBe(200);
+		const typedData = (await resTyped.json()) as any;
+		const sum = typedData.answers[0].probabilities.reduce(
+			(acc: number, p: { probability: number }) => acc + p.probability,
+			0,
+		);
+		expect(sum).toBeCloseTo(1, 6);
+
+		// Malformed multipart JSON returns 400, not 500
+		const badForm = new FormData();
+		badForm.append("request", "{bad json");
+		const resBadMultipart = await exports.default.fetch("https://vibes.anaskhan.me/v1/systemone", {
+			method: "POST",
+			body: badForm,
+		});
+		expect(resBadMultipart.status).toBe(400);
 	});
 });

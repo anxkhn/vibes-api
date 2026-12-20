@@ -74,29 +74,30 @@ function parseArrayQuestions(questions: unknown[]): NormalizedQuestion[] {
 
 		if (type === "choice" || type === "multi_choice" || type === "order") {
 			const options: NormalizedChoiceOption[] = [];
+			const seenKeys = new Set<string>();
+			const pushOption = (rawValue: string | boolean, description?: string) => {
+				// Tag key with primitive type so OpenAI boolean `true` and string `"true"` never collide
+				const key = `${typeof rawValue === "boolean" ? "b" : "s"}:${String(rawValue)}`;
+				if (seenKeys.has(key)) return;
+				seenKeys.add(key);
+				options.push({ key, rawValue, description });
+			};
 			if (Array.isArray(item.choices)) {
 				for (const c of item.choices) {
 					if (isRecord(c) && (typeof c.value === "string" || typeof c.value === "boolean")) {
-						options.push({
-							key: String(c.value),
-							rawValue: c.value,
-							description: typeof c.description === "string" ? c.description : undefined,
-						});
+						pushOption(c.value, typeof c.description === "string" ? c.description : undefined);
 					} else if (typeof c === "string" || typeof c === "boolean") {
-						options.push({ key: String(c), rawValue: c });
+						pushOption(c);
 					}
 				}
 			} else if (isRecord(item.criteria)) {
 				for (const [k, v] of Object.entries(item.criteria)) {
-					options.push({
-						key: k,
-						rawValue: k,
-						description: typeof v === "string" ? v : undefined,
-					});
+					pushOption(k, typeof v === "string" ? v : undefined);
 				}
 			}
 			if (options.length === 0) {
-				options.push({ key: "yes", rawValue: "yes" }, { key: "no", rawValue: "no" });
+				pushOption("yes");
+				pushOption("no");
 			}
 			normalized.options = options;
 		}
@@ -266,7 +267,7 @@ export function detectAndNormalizeRequest(
 		const qType = typeof body.type === "string" ? body.type : "noul";
 		const qSpec: Record<string, unknown> = {
 			type: qType,
-			instructions: typeof body.instructions === "string" ? body.instructions : body.query,
+			instructions: typeof body.instructions === "string" ? body.instructions : "vibe",
 		};
 		if (Array.isArray(body.options)) {
 			qSpec.criteria = Object.fromEntries(body.options.map((o) => [String(o), String(o)]));
