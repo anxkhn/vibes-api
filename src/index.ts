@@ -321,10 +321,24 @@ async function handleDecision(
 	}
 }
 
-// Landing page, playground, health, robots.txt, and model discovery
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect width="64" height="64" fill="#1638b8"/><path d="M16 18 L32 48 L48 18" fill="none" stroke="#f7f5f0" stroke-width="6.5" stroke-linecap="square" stroke-linejoin="miter"/></svg>`;
+
+// Landing page, playground, favicon, health, robots.txt, and model discovery
 app.get("/", (c) => c.html(LANDING_HTML));
 app.get("/playground", (c) => c.html(PLAYGROUND_HTML));
 app.get("/app", (c) => c.html(PLAYGROUND_HTML));
+app.get("/favicon.svg", (c) =>
+	c.body(FAVICON_SVG, 200, {
+		"Content-Type": "image/svg+xml; charset=utf-8",
+		"Cache-Control": "public, max-age=86400",
+	}),
+);
+app.get("/favicon.ico", (c) =>
+	c.body(FAVICON_SVG, 200, {
+		"Content-Type": "image/svg+xml; charset=utf-8",
+		"Cache-Control": "public, max-age=86400",
+	}),
+);
 app.get("/health", (c) => c.json({ status: "ok", service: "vibes-api", vibes: "immaculate" }));
 app.get("/robots.txt", (c) =>
 	c.text("User-agent: *\nAllow: /\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\n"),
