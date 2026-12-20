@@ -57,13 +57,16 @@ function parseArrayQuestions(questions: unknown[]): NormalizedQuestion[] {
 		if (!isRecord(item)) {
 			throw new RequestValidationError(`Question at index ${idx} must be an object`);
 		}
-		const id = typeof item.name === "string" && item.name.trim() ? item.name.trim() : `q_${idx}`;
+		const hasName = typeof item.name === "string" && item.name.trim().length > 0;
+		const id = hasName ? (item.name as string).trim() : `q_${idx}`;
+		const rawName = hasName ? (item.name as string).trim() : null;
 		const rawType = typeof item.type === "string" ? item.type : "predicate";
 		const type = mapQuestionType(rawType, item);
 		const instructions = typeof item.instructions === "string" ? item.instructions : "";
 
 		const normalized: NormalizedQuestion = {
 			id,
+			rawName,
 			type,
 			originalType: rawType,
 			instructions,
@@ -104,7 +107,8 @@ function parseArrayQuestions(questions: unknown[]): NormalizedQuestion[] {
 				for (const lvl of item.levels) {
 					if (typeof lvl === "string") levels.push(lvl);
 					else if (isRecord(lvl) && typeof lvl.label === "string") levels.push(lvl.label);
-					else if (isRecord(lvl) && typeof lvl.description === "string") levels.push(lvl.description);
+					else if (isRecord(lvl) && typeof lvl.description === "string")
+						levels.push(lvl.description);
 				}
 			} else if (Array.isArray(item.criteria)) {
 				for (const c of item.criteria) levels.push(String(c));
@@ -246,7 +250,8 @@ export function detectAndNormalizeRequest(
 
 	// Unwrap Cloudflare Unified /ai/run wrapper: { model, input: { state, questions, images... } }
 	let body = rawBody;
-	let modelFromBody = typeof body.model === "string" && body.model.trim() ? body.model.trim() : routeModel;
+	let modelFromBody =
+		typeof body.model === "string" && body.model.trim() ? body.model.trim() : routeModel;
 
 	if (
 		routeHint === "cloudflare" &&
@@ -285,7 +290,9 @@ export function detectAndNormalizeRequest(
 	if (routeHint === "auto" || routeHint === "openai") {
 		if (isArrayQuestions) {
 			const hasGatewaySlug = typeof modelFromBody === "string" && modelFromBody.includes("/");
-			const hasVercelHeader = Boolean(headers?.get("x-vercel-id") || headers?.get("x-vercel-gateway"));
+			const hasVercelHeader = Boolean(
+				headers?.get("x-vercel-id") || headers?.get("x-vercel-gateway"),
+			);
 			dialect = hasGatewaySlug || hasVercelHeader ? "vercel" : "openai";
 		} else if (body.state !== undefined && isRecord(body.questions)) {
 			// Perplexity shares POST /v1/decisions with OpenAI, but uses System One state + questions map
@@ -319,7 +326,10 @@ export function detectAndNormalizeRequest(
 	}
 
 	const assets = isRecord(body.assets) ? body.assets : undefined;
-	const extracted = extractStateContent(statePayload.length === 1 ? statePayload[0] : statePayload, assets);
+	const extracted = extractStateContent(
+		statePayload.length === 1 ? statePayload[0] : statePayload,
+		assets,
+	);
 
 	// Parse questions
 	let questions: NormalizedQuestion[];
@@ -333,7 +343,8 @@ export function detectAndNormalizeRequest(
 
 	const model = modelFromBody ?? defaultModelForDialect(dialect);
 	const isCloudflareGatewayThirdParty =
-		dialect === "cloudflare" && Boolean(model && !model.startsWith("@cf/cloudflare/clef") && !model.startsWith("clef"));
+		dialect === "cloudflare" &&
+		Boolean(model && !model.startsWith("@cf/cloudflare/clef") && !model.startsWith("clef"));
 
 	return {
 		dialect,

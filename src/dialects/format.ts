@@ -1,6 +1,9 @@
 import type { ComputedAnswer, NormalizedRequest } from "./types.ts";
 
-function formatSystemOneAnswer(ans: ComputedAnswer, includeNoulConfidence: boolean): Record<string, unknown> {
+function formatSystemOneAnswer(
+	ans: ComputedAnswer,
+	includeNoulConfidence: boolean,
+): Record<string, unknown> {
 	switch (ans.type) {
 		case "noul":
 			return includeNoulConfidence
@@ -63,16 +66,21 @@ function formatSystemOneAnswer(ans: ComputedAnswer, includeNoulConfidence: boole
 		case "time":
 			return { type: "time", time: ans.time ?? "12:00:00", confidence: ans.confidence ?? 0.85 };
 		case "times":
-			return { type: "times", times: ans.times ?? ["12:00:00"], confidence: ans.confidence ?? 0.85 };
+			return {
+				type: "times",
+				times: ans.times ?? ["12:00:00"],
+				confidence: ans.confidence ?? 0.85,
+			};
 	}
 }
 
 function formatOpenAIAnswer(ans: ComputedAnswer): Record<string, unknown> {
+	const name = ans.rawName !== undefined ? ans.rawName : ans.id;
 	switch (ans.type) {
 		case "noul":
 			return {
 				type: "predicate",
-				name: ans.id,
+				name,
 				probability: ans.probability ?? 0.5,
 			};
 		case "choice": {
@@ -82,7 +90,7 @@ function formatOpenAIAnswer(ans: ComputedAnswer): Record<string, unknown> {
 			}));
 			return {
 				type: "choice",
-				name: ans.id,
+				name,
 				choice: ans.choice ?? "",
 				probabilities: probs,
 				confidence: ans.confidence ?? 1,
@@ -97,7 +105,7 @@ function formatOpenAIAnswer(ans: ComputedAnswer): Record<string, unknown> {
 			}));
 			return {
 				type: "score",
-				name: ans.id,
+				name,
 				score: ans.score ?? 0,
 				probabilities: probs,
 				confidence: ans.confidence ?? 1,
@@ -105,13 +113,17 @@ function formatOpenAIAnswer(ans: ComputedAnswer): Record<string, unknown> {
 		}
 		default:
 			return {
-				name: ans.id,
+				name,
 				...formatSystemOneAnswer(ans, false),
 			};
 	}
 }
 
-export function formatProviderResponse(req: NormalizedRequest, answers: ComputedAnswer[], primarySeed: string): Record<string, unknown> {
+export function formatProviderResponse(
+	req: NormalizedRequest,
+	answers: ComputedAnswer[],
+	primarySeed: string,
+): Record<string, unknown> {
 	const inputTokens = req.estimatedInputTokens;
 	const genId = `vibe-${primarySeed.slice(0, 16)}`;
 

@@ -94,7 +94,10 @@ async function parseRequestBody(c: Context<AppEnv>): Promise<unknown> {
 			} else {
 				const buf = await val.arrayBuffer();
 				if (buf.byteLength > MAX_BODY_BYTES) {
-					throw new RequestValidationError(`Attachment '${key}' exceeds ${MAX_BODY_BYTES} byte limit`, 413);
+					throw new RequestValidationError(
+						`Attachment '${key}' exceeds ${MAX_BODY_BYTES} byte limit`,
+						413,
+					);
 				}
 				const bytes = new Uint8Array(buf);
 				let binary = "";
@@ -103,7 +106,10 @@ async function parseRequestBody(c: Context<AppEnv>): Promise<unknown> {
 			}
 		}
 		if (Object.keys(extraAssets).length > 0) {
-			parsed.assets = { ...(typeof parsed.assets === "object" && parsed.assets !== null ? parsed.assets : {}), ...extraAssets };
+			parsed.assets = {
+				...(typeof parsed.assets === "object" && parsed.assets !== null ? parsed.assets : {}),
+				...extraAssets,
+			};
 		}
 		return parsed;
 	}
@@ -130,7 +136,10 @@ async function handleDecision(
 	// Per-IP abuse protection via Cloudflare Rate Limiting binding
 	const rateLimiter = c.env?.VIBES_RATE_LIMIT;
 	if (rateLimiter && typeof rateLimiter.limit === "function") {
-		const ip = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+		const ip =
+			c.req.header("cf-connecting-ip") ??
+			c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
+			"local";
 		const { success } = await rateLimiter.limit({ key: `ip:${ip}` });
 		if (!success) {
 			c.header("Retry-After", "60");
@@ -138,7 +147,8 @@ async function handleDecision(
 				{
 					error: {
 						type: "rate_limit_exceeded",
-						message: "Rate limit exceeded (120 requests/minute per IP). Chill the vibes and retry shortly.",
+						message:
+							"Rate limit exceeded (120 requests/minute per IP). Chill the vibes and retry shortly.",
 					},
 				},
 				429,

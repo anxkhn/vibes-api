@@ -37,6 +37,8 @@ export interface NormalizedChoiceOption {
 
 export interface NormalizedQuestion {
 	id: string;
+	/** Preserves null for unnamed OpenAI questions */
+	rawName?: string | null;
 	type: NormalizedQuestionType;
 	/** Original provider type name (e.g. "predicate", "noul", "spans") */
 	originalType: string;
@@ -66,6 +68,7 @@ export interface NormalizedRequest {
 
 export interface ComputedAnswer {
 	id: string;
+	rawName?: string | null;
 	type: NormalizedQuestionType;
 	originalType: string;
 	seed: string;

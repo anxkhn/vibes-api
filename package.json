@@ -11,10 +11,17 @@
 		"test": "vp test",
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint"
 	},
+	"dependencies": {
+		"hono": "^5.0.3"
+	},
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "^2.0.0",
 		"@cloudflare/vitest-plugin": "^1.8.3",
+		"@google/genai": "^3.12.0",
+		"@openrouter/sdk": "^1.5.264",
+		"@perplexity-ai/perplexity_ai": "^0.46.1",
 		"cf": "^1.0.0",
+		"openai": "^7.80.0",
 		"typescript": "^7.0.2",
 		"vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
 		"vite-plus": "1.4.0",
@@ -26,8 +33,5 @@
 	},
 	"engines": {
 		"node": "^22.23.0 || ^24.22.0 || ^26.12.0"
-	},
-	"dependencies": {
-		"hono": "^5.0.3"
 	}
 }

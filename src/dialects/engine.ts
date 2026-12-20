@@ -13,7 +13,12 @@ import {
 	vibeTime,
 } from "../core/prng.ts";
 import { formatProviderResponse } from "./format.ts";
-import type { ComputedAnswer, EngineResult, NormalizedQuestion, NormalizedRequest } from "./types.ts";
+import type {
+	ComputedAnswer,
+	EngineResult,
+	NormalizedQuestion,
+	NormalizedRequest,
+} from "./types.ts";
 
 /**
  * Computes a stable, order-independent salt for a single question.
@@ -22,7 +27,12 @@ import type { ComputedAnswer, EngineResult, NormalizedQuestion, NormalizedReques
  */
 function buildQuestionSalt(q: NormalizedQuestion): string {
 	const instrCanon = canonicalizeText(q.instructions || q.id).canonical;
-	const optionKeys = q.options ? q.options.map((o) => o.key).sort().join("|") : "";
+	const optionKeys = q.options
+		? q.options
+				.map((o) => o.key)
+				.sort()
+				.join("|")
+		: "";
 	const levelKeys = q.levels ? q.levels.map((l) => canonicalizeText(l).canonical).join("|") : "";
 	return `${q.type}:${instrCanon}:${optionKeys}:${levelKeys}`;
 }
@@ -40,6 +50,7 @@ export async function runVibesEngine(
 
 			const base: ComputedAnswer = {
 				id: q.id,
+				rawName: q.rawName,
 				type: q.type,
 				originalType: q.originalType,
 				seed,

@@ -73,7 +73,9 @@ function normalizeProbabilities(weights: number[]): number[] {
 	const total = weights.reduce((a, b) => a + b, 0);
 	if (total <= 0) {
 		const uniform = 1 / weights.length;
-		return weights.map((_, i) => (i === 0 ? round6(1 - round6(uniform) * (weights.length - 1)) : round6(uniform)));
+		return weights.map((_, i) =>
+			i === 0 ? round6(1 - round6(uniform) * (weights.length - 1)) : round6(uniform),
+		);
 	}
 	const raw = weights.map((w) => round6(w / total));
 	let sum = 0;
@@ -281,7 +283,10 @@ export function vibeBox(seedHex: string, idx = 0): { box: BoundingBox; confidenc
 	};
 }
 
-export function vibeOrder(seedHex: string, optionKeys: readonly string[]): { order: string[]; confidence: number } {
+export function vibeOrder(
+	seedHex: string,
+	optionKeys: readonly string[],
+): { order: string[]; confidence: number } {
 	const rng = createRng(seedHex, "order");
 	const arr = [...optionKeys];
 	for (let i = arr.length - 1; i > 0; i--) {
@@ -296,7 +301,10 @@ export function vibeOrder(seedHex: string, optionKeys: readonly string[]): { ord
 	};
 }
 
-export function vibeNumber(seedHex: string, range?: [number, number]): { number: number; confidence: number } {
+export function vibeNumber(
+	seedHex: string,
+	range?: [number, number],
+): { number: number; confidence: number } {
 	const rng = createRng(seedHex, "number");
 	const min = range ? range[0] : 0;
 	const max = range ? range[1] : 100;

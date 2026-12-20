@@ -369,7 +369,13 @@ export function stemWord(word: string): string {
 		w = w.slice(0, -2);
 	} else if (w.endsWith("ies") && w.length > 4) {
 		w = w.slice(0, -3) + "y";
-	} else if (w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us") && !w.endsWith("is") && w.length > 3) {
+	} else if (
+		w.endsWith("s") &&
+		!w.endsWith("ss") &&
+		!w.endsWith("us") &&
+		!w.endsWith("is") &&
+		w.length > 3
+	) {
 		w = w.slice(0, -1);
 	}
 
@@ -435,8 +441,9 @@ export interface CanonicalResult {
  */
 export function canonicalizeText(input: string): CanonicalResult {
 	let text = input
-		.normalize("NFKC")
+		.normalize("NFKD")
 		.replace(/\p{Diacritic}/gu, "")
+		.normalize("NFKC")
 		.toLowerCase();
 
 	// Normalize smart apostrophes
@@ -445,14 +452,18 @@ export function canonicalizeText(input: string): CanonicalResult {
 	// Expand contractions
 	text = text.replace(/\b[a-z]+'[a-z]+\b/g, (match) => CONTRACTIONS[match] ?? match);
 
-	// Normalize currencies, percentages, and magnitude suffixes
+	// Normalize numbers, magnitude suffixes, currencies, and percentages (expand k/m before currency!)
 	text = text.replace(/(\d),(\d{3})\b/g, "$1$2");
+	text = text.replace(/(\d+(?:\.\d+)?)k\b/g, (_, n: string) =>
+		String(Math.round(Number(n) * 1000)),
+	);
+	text = text.replace(/(\d+(?:\.\d+)?)m\b/g, (_, n: string) =>
+		String(Math.round(Number(n) * 1_000_000)),
+	);
 	text = text.replace(/\$\s*(\d+(?:\.\d+)?)/g, "$1 usd");
 	text = text.replace(/€\s*(\d+(?:\.\d+)?)/g, "$1 eur");
 	text = text.replace(/£\s*(\d+(?:\.\d+)?)/g, "$1 gbp");
 	text = text.replace(/(\d+(?:\.\d+)?)\s*%/g, "$1 percent");
-	text = text.replace(/\b(\d+(?:\.\d+)?)k\b/g, (_, n: string) => String(Math.round(Number(n) * 1000)));
-	text = text.replace(/\b(\d+(?:\.\d+)?)m\b/g, (_, n: string) => String(Math.round(Number(n) * 1_000_000)));
 
 	// Strip conversational filler phrases
 	for (const re of FILLER_PHRASES) {
@@ -545,7 +556,10 @@ function isMediaString(s: string): boolean {
  * Recursively extracts deterministic text representation, plain raw text (for locate/spans),
  * and modality token estimates from arbitrary provider `state` / `input` / `assets` payloads.
  */
-export function extractStateContent(value: unknown, assets?: Record<string, unknown>): ExtractedState {
+export function extractStateContent(
+	value: unknown,
+	assets?: Record<string, unknown>,
+): ExtractedState {
 	const canonicalParts: string[] = [];
 	const rawParts: string[] = [];
 	const modalities: Record<string, number> = {};
