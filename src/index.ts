@@ -258,9 +258,9 @@ async function handleDecision(
 ): Promise<Response> {
 	// Per-IP abuse protection via Cloudflare Rate Limiting binding
 	const rateLimiter = c.env?.VIBES_RATE_LIMIT;
+	const clientIp = normalizeClientIp(c.req.header("cf-connecting-ip") ?? "local");
 	if (rateLimiter && typeof rateLimiter.limit === "function") {
-		const rawIp = c.req.header("cf-connecting-ip") ?? "local";
-		const { success } = await rateLimiter.limit({ key: `ip:${normalizeClientIp(rawIp)}` });
+		const { success } = await rateLimiter.limit({ key: `ip:${clientIp}` });
 		if (!success) {
 			c.header("Retry-After", "60");
 			return c.json(
@@ -287,7 +287,12 @@ async function handleDecision(
 			// executionCtx may not exist in direct unit tests
 		}
 
-		const result = await runVibesEngine(normalized, c.env?.VIBES_KV, waitUntil);
+		const key = ["authorization", "x-goog-api-key", "api-key"].map((h) => c.req.header(h) ?? "");
+		const writeLimit = c.env?.VIBES_WRITE_LIMIT;
+		const result = await runVibesEngine(normalized, c.env?.VIBES_KV, waitUntil, {
+			client: [clientIp, ...key].join("\n"),
+			mayWrite: async () => !writeLimit || (await writeLimit.limit({ key: "all" })).success,
+		});
 
 		c.header("X-Vibes-Dialect", result.dialect);
 		c.header("X-Vibes-Match", result.primaryTier);

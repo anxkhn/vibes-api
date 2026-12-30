@@ -147,6 +147,13 @@ export interface KVLike {
 	put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 }
 
+export interface SeedOptions {
+	/** Who asks. Each client has its own memory, so nobody can test or change what others asked. */
+	client?: string;
+	/** False when the shared budget for KV writes is used up. The answer is then not remembered. */
+	mayWrite?: () => Promise<boolean>;
+}
+
 /**
  * Resolves a deterministic, perturbation-resilient seed for a prompt + question pair.
  *
@@ -160,6 +167,7 @@ export async function resolveVibeSeed(
 	questionSalt: string,
 	kv?: KVLike,
 	waitUntil?: (promise: Promise<unknown>) => void,
+	{ client = "", mayWrite = async () => true }: SeedOptions = {},
 ): Promise<SeedResolution> {
 	const canon: CanonicalResult = canonicalizeText(canonicalInput);
 	const exactInput = `${canon.canonical}::${questionSalt}`;
@@ -176,8 +184,8 @@ export async function resolveVibeSeed(
 		};
 	}
 
-	const scopeHash = (await sha256Hex(questionSalt)).slice(0, 12);
-	const exactKey = `v1:e:${scopeHash}:${canonicalKey.slice(0, 32)}`;
+	const scopeHash = (await sha256Hex(`${questionSalt}\n${client}`)).slice(0, 24);
+	const exactKey = `v2:e:${scopeHash}:${canonicalKey.slice(0, 32)}`;
 
 	try {
 		// Stage 0: Warm isolate LRU cache hit (zero KV reads)
@@ -209,7 +217,11 @@ export async function resolveVibeSeed(
 
 		// Stage 2: 16-band MinHash LSH lookup (only when there are enough features for meaningful Jaccard)
 		const sig = computeMinHash(canon.features);
-		const bandKeys = computeBandKeys(sig, `v1:${scopeHash}`);
+		const bandKeys = computeBandKeys(sig, `v2:${scopeHash}`);
+		// Only short hashes are stored, so KV holds no words of a prompt and a long word costs no more than a short one.
+		const features = [
+			...new Set(canon.features.map((f) => fnv1a32(`${scopeHash}${f}`).toString(36))),
+		];
 
 		if (canon.features.length >= 2) {
 			const bucketResults = await Promise.all(
@@ -244,7 +256,7 @@ export async function resolveVibeSeed(
 					// Strict negation polarity guard: "urgent" and "not urgent" never merge
 					if (record.n !== canon.negationSignature) continue;
 
-					const j = jaccardSimilarity(canon.features, record.f);
+					const j = jaccardSimilarity(features, record.f);
 					if (j >= JACCARD_THRESHOLD && j > bestJaccard) {
 						bestJaccard = j;
 						bestCandidate = record;
@@ -255,8 +267,11 @@ export async function resolveVibeSeed(
 			if (bestCandidate) {
 				setCachedExact(kv, exactKey, bestCandidate.s);
 				// Cache exact alias -> immutable centroid seed (do NOT index alias into LSH bands)
-				const cacheWrite = kv
-					.put(exactKey, bestCandidate.s, { expirationTtl: KV_TTL_SECONDS })
+				const seed = bestCandidate.s;
+				const cacheWrite = mayWrite()
+					.then((ok) =>
+						ok ? kv.put(exactKey, seed, { expirationTtl: KV_TTL_SECONDS }) : undefined,
+					)
 					.catch(() => {});
 				if (waitUntil) waitUntil(cacheWrite);
 				else await cacheWrite;
@@ -275,26 +290,32 @@ export async function resolveVibeSeed(
 			const newRecord: CentroidRecord = {
 				s: canonicalKey,
 				n: canon.negationSignature,
-				f: canon.features,
+				f: features,
 			};
 
-			const persistWork = Promise.all([
-				kv.put(exactKey, canonicalKey, { expirationTtl: KV_TTL_SECONDS }),
-				...bandKeys.map((bandKey, idx) => {
-					const res = bucketResults[idx]!;
-					if (!res.ok) return Promise.resolve();
-					const existing = Array.isArray(res.data) ? res.data : [];
-					if (existing.some((r) => r.s === canonicalKey)) return Promise.resolve();
-					const updated = [...existing.slice(-(MAX_BUCKET_ENTRIES - 1)), newRecord];
-					return kv.put(bandKey, JSON.stringify(updated), { expirationTtl: KV_TTL_SECONDS });
-				}),
-			]).catch(() => {});
+			const persist = async () => {
+				if (!(await mayWrite())) return;
+				await Promise.all([
+					kv.put(exactKey, canonicalKey, { expirationTtl: KV_TTL_SECONDS }),
+					...bandKeys.map((bandKey, idx) => {
+						const res = bucketResults[idx]!;
+						if (!res.ok) return Promise.resolve();
+						const existing = Array.isArray(res.data) ? res.data : [];
+						if (existing.some((r) => r.s === canonicalKey)) return Promise.resolve();
+						const updated = [...existing.slice(-(MAX_BUCKET_ENTRIES - 1)), newRecord];
+						return kv.put(bandKey, JSON.stringify(updated), { expirationTtl: KV_TTL_SECONDS });
+					}),
+				]);
+			};
+			const persistWork = persist().catch(() => {});
 
 			if (waitUntil) waitUntil(persistWork);
 			else await persistWork;
 		} else {
-			const writeExact = kv
-				.put(exactKey, canonicalKey, { expirationTtl: KV_TTL_SECONDS })
+			const writeExact = mayWrite()
+				.then((ok) =>
+					ok ? kv.put(exactKey, canonicalKey, { expirationTtl: KV_TTL_SECONDS }) : undefined,
+				)
 				.catch(() => {});
 			if (waitUntil) waitUntil(writeExact);
 			else await writeExact;

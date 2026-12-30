@@ -1,5 +1,5 @@
 import { canonicalizeText } from "../core/canonicalize.ts";
-import { resolveVibeSeed, sha256Hex, type KVLike } from "../core/lsh.ts";
+import { resolveVibeSeed, sha256Hex, type KVLike, type SeedOptions } from "../core/lsh.ts";
 import {
 	tokenizeWordSpans,
 	vibeBox,
@@ -47,9 +47,10 @@ export async function runVibesEngine(
 	req: NormalizedRequest,
 	kv?: KVLike,
 	waitUntil?: (promise: Promise<unknown>) => void,
+	options?: SeedOptions,
 ): Promise<EngineResult> {
 	// Resolve the shared state/input centroid ONCE per request (prevents KV subrequest explosion)
-	const stateResolved = await resolveVibeSeed(req.canonicalSource, "state", kv, waitUntil);
+	const stateResolved = await resolveVibeSeed(req.canonicalSource, "state", kv, waitUntil, options);
 
 	// Lazily pre-tokenize rawText once per request if any locate/text question is present
 	let wordSpans: WordTokenSpan[] | undefined;
@@ -138,7 +139,7 @@ export async function runVibesEngine(
 				}
 				case "text": {
 					const spans = vibeLocate(seed, req.rawText, getWordSpans());
-					const text = spans[0]?.text ?? canonical.split(" ").slice(0, 3).join(" ");
+					const text = spans[0]?.text ?? canonical.split(" ").slice(0, 3).join(" ").slice(0, 2000);
 					return { ...base, text, confidence: spans[0]?.score ?? 0.85 };
 				}
 				case "number": {

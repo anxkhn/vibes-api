@@ -509,7 +509,7 @@ const LANDING_BODY = `
 		</div>
 	</div>
 
-	<aside class="opening-right" aria-label="Live A vs B tester">
+	<aside class="opening-right" aria-label="Live A vs B tester" data-clarity-mask="true">
 		<div>
 			<div class="panel-head">
 				<span class="panel-title mono">POST /v1/decisions</span>
@@ -921,9 +921,8 @@ const LANDING_BODY = `
 				</summary>
 				<div class="faq-a">
 					<p>
-						Raw prompt text is never stored. Only anonymized MinHash signatures and canonical token
-						features are cached in Cloudflare KV for 30 days so rephrased prompts stay locked to
-						their seed.
+						No. Only short hashes are kept in Cloudflare KV for 30 days, apart for each caller, so
+						your rephrased prompts stay locked to their seed and nobody else can look them up.
 					</p>
 				</div>
 			</details>

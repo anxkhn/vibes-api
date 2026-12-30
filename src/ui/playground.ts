@@ -6,7 +6,7 @@ const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" ar
 </svg>`;
 
 const PLAYGROUND_BODY = `
-<main class="workbench-main">
+<main class="workbench-main" data-clarity-mask="true">
 	<div class="workbench-header">
 		<h1 class="workbench-title">Vibes Workbench</h1>
 		<div class="mode-switch" role="group" aria-label="Mode">

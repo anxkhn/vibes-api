@@ -249,6 +249,8 @@ export function tokenizeWordSpans(rawText: string): WordTokenSpan[] {
 /**
  * Deterministically picks 1-2 real word-aligned substring spans from `rawText` (for Perplexity `locate` / Liquid `spans`).
  */
+const MAX_SPAN_CHARS = 2000;
+
 export function vibeLocate(
 	seedHex: string,
 	rawText: string,
@@ -268,7 +270,8 @@ export function vibeLocate(
 		const startIdx = rng.int(0, maxStart);
 		const lenWords = rng.int(1, Math.min(6, wordMatches.length - startIdx));
 		const start = wordMatches[startIdx]!.start;
-		const end = wordMatches[startIdx + lenWords - 1]!.end;
+		// One endless "word" in a batch of 100 questions would come back 100 times.
+		const end = Math.min(wordMatches[startIdx + lenWords - 1]!.end, start + MAX_SPAN_CHARS);
 		const spanText = rawText.slice(start, end);
 		if (!spans.some((x) => x.start === start && x.end === end)) {
 			spans.push({

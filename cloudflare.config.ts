@@ -16,6 +16,14 @@ export default defineConfig({
 					period: 60,
 				},
 			}),
+			// All clients together. One new prompt needs up to 9 KV writes, and those cost money.
+			VIBES_WRITE_LIMIT: bindings.rateLimit({
+				namespace: "1002",
+				simple: {
+					limit: 60,
+					period: 60,
+				},
+			}),
 		},
 	},
 });

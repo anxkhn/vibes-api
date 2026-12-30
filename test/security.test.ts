@@ -78,4 +78,70 @@ describe("Security hardening", () => {
 		expect(typeof res.probabilities.__proto__).toBe("number");
 		expect(({} as Record<string, unknown>).polluted).toBeUndefined();
 	});
+
+	it("keeps the memory of each caller apart and stores no words of a prompt", async () => {
+		const store = new Map<string, string>();
+		const kv = {
+			get: async (key: string, type: string) => {
+				const value = store.get(key);
+				return value === undefined ? null : type === "json" ? JSON.parse(value) : value;
+			},
+			put: async (key: string, value: string) => void store.set(key, value),
+		};
+		let mayWrite = true;
+		const env = {
+			VIBES_KV: kv,
+			VIBES_WRITE_LIMIT: { limit: async () => ({ success: mayWrite }) },
+		} as unknown as Env;
+		const work: Promise<unknown>[] = [];
+		const ctx = {
+			waitUntil: (p: Promise<unknown>) => void work.push(p),
+			passThroughOnException: () => {},
+		} as unknown as ExecutionContext;
+		const ask = async (ip: string, query: string) => {
+			const res = await app.fetch(
+				new Request("https://vibes.anaskhan.me/v1/vibes", {
+					method: "POST",
+					headers: { "Content-Type": "application/json", "cf-connecting-ip": ip },
+					body: JSON.stringify({ query }),
+				}),
+				env,
+				ctx,
+			);
+			await Promise.all(work);
+			return res.headers.get("X-Vibes-Match");
+		};
+		const secret = `Our zebra merger with ${"x".repeat(50_000)} closes on Friday`;
+		expect(await ask("1.1.1.1", secret)).toBe("new");
+		expect(await ask("1.1.1.1", secret)).toBe("exact");
+		expect(await ask("1.1.1.1", `${secret} evening`)).toBe("lsh");
+		expect(await ask("2.2.2.2", secret)).toBe("new");
+		const saved = [...store].flat().join(" ");
+		expect(saved).not.toMatch(/zebra|merger|xxx/);
+		expect(saved.length).toBeLessThan(60_000);
+
+		const before = store.size;
+		mayWrite = false;
+		expect(await ask("3.3.3.3", secret)).toBe("new");
+		expect(store.size).toBe(before);
+	});
+
+	it("cuts one endless word, so a batch of questions cannot multiply it", async () => {
+		const res = await app.fetch(
+			new Request("https://vibes.anaskhan.me/v1/vibes", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					state: "y".repeat(200_000),
+					decisions: Object.fromEntries(
+						Array.from({ length: 100 }, (_, i) => [
+							`q${i}`,
+							{ type: "text", instructions: `${i}` },
+						]),
+					),
+				}),
+			}),
+		);
+		expect((await res.text()).length).toBeLessThan(1_000_000);
+	});
 });
